@@ -8,20 +8,28 @@ Run local engineering checks from [OpenClaw](https://openclaw.ai/). Validate a s
 
 ## Install
 
-Use Node.js 26.12.1 and OpenClaw 2026.11.12 for the tested setup. Download `kujo-openclaw-0.11.0.tgz` and `SHA256SUMS` from the [v0.11.0 release](https://github.com/kujolang/kujo-openclaw/releases/tag/v0.11.0) onto the machine running your OpenClaw Gateway. Run these commands in the download directory.
+Use Node.js 26.12.1 and OpenClaw 2026.11.12 for the tested setup. Review the [ClawHub listing](https://clawhub.ai/kujolang/plugins/kujo-openclaw) and [plugin permissions](docs/SECURITY.md), then run these commands on the machine running your OpenClaw Gateway.
 
 ```sh
-shasum -a 256 -c SHA256SUMS
-openclaw plugins install --force ./kujo-openclaw-0.11.0.tgz
+openclaw plugins install clawhub:kujo-openclaw@0.11.0 --accept-capabilities
 openclaw plugins inspect kujo-openclaw --runtime
 openclaw skills info kujo-engineering
 ```
 
-Review the source and capability prompts before accepting the install. The plugin has no npm runtime dependencies. Kujo runs locally and needs no Kujo account.
+The plugin has no npm runtime dependencies. Kujo runs locally and needs no Kujo account.
+
+### Install from GitHub
+
+Download `kujo-openclaw-0.11.0.tgz` and `SHA256SUMS` from the [v0.11.0 release](https://github.com/kujolang/kujo-openclaw/releases/tag/v0.11.0). Verify the archive from the download directory, then install it after reviewing the [plugin permissions](docs/SECURITY.md).
+
+```sh
+shasum -a 256 -c SHA256SUMS
+openclaw plugins install --force ./kujo-openclaw-0.11.0.tgz --accept-capabilities
+```
 
 ## Set up a checkout
 
-Extract the same archive to run the setup command. `plan` lists the pinned downloads. `setup` installs them and binds the checkout you choose. Drop `--ship` to skip ShipCheck, or `--validators` to skip the optional validator and product sources.
+Download and extract the GitHub release archive to run the setup command. `plan` lists the pinned downloads. `setup` installs them and binds the checkout you choose. Drop `--ship` to skip ShipCheck, or `--validators` to skip the optional validator and product sources.
 
 ```sh
 tar -xzf kujo-openclaw-0.11.0.tgz
