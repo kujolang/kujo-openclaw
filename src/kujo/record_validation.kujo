@@ -1,0 +1,12 @@
+from catalog import failure
+from validation import document
+
+export func validate_record(req, kind, operations, validate) {
+    action := req["input"]["action"]
+    if has_key(operations, action) == 0 {return failure("record_action_denied", "Select a permitted record shape.")}
+    parsed := document(req)
+    if !parsed["ok"] {return parsed}
+    if type(parsed["value"]) != "dict" {return failure("invalid_input", "A JSON object is required.")}
+    return {"ok":true,"valid":validate(operations[action], parsed["value"], null)=="",
+        "record_type":kind,"action":action,"source_revision":req["revision"],"recorded":false}
+}

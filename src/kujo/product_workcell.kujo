@@ -1,0 +1,69 @@
+const revisions := {
+    "dispatch": "43a29a107dd6c646d55d0261672bbc84e9266fc5",
+    "foreman": "f7544c1fabd2e08ebcf858f3915a251fc52ee48f",
+    "kennel": "8e128969f1bfa9914b9f6567b9efa56159d6ae13",
+    "muzzle": "2d508d338537a25f000170c8bb4dc10ef3d75aeb",
+    "workflows": "981edc295dffa657d1f483c534e516e48fe9a872"
+}
+const products := {
+    "dispatch-decide": "dispatch", "foreman-repair": "foreman",
+    "foreman-verify": "foreman", "kennel-install": "kennel",
+    "muzzle-run": "muzzle", "workflow-loop": "workflows"
+}
+
+func bootstrap() {
+    return "set -f; actual=$(sha256sum /usr/local/bin/kujo | cut -d ' ' -f 1); test \"$actual\" = \"$1\"; product=$2; revision=$3; shift 3; root=/opt/kujo-products/$product; test \"$(cat \"$root.revision\")\" = \"$revision\"; export PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp KUJO_MODULE_PATH=\"$root\" MUZZLE_ROOT=\"$root\" DISPATCH_ROOT=\"$root\" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0; umask 077; exec \"$@\""
+}
+
+export func product_command(mode, selection, runtime_sha) {
+    if !regex_match(runtime_sha, "^[a-f0-9]{64}$") || !contains(keys(products), mode) { return [] }
+    product := products[mode]
+    root := "/opt/kujo-products/" + product
+    prefix := ["/bin/sh", "-ceu", bootstrap(), "kujo-openclaw-product", runtime_sha, product, revisions[product]]
+    run := ["/usr/local/bin/kujo", "run", root + "/" + product + ".kujo", "--interpreter", "--isolated-imports", "--"]
+    command := []
+    if mode == "dispatch-decide" && regex_match(selection, "^cp_[a-f0-9]{64}$") {
+        command = concat(run, ["resume-decision", ".kujo-openclaw-job/dispatch-decision.json", "--output-root",
+            "dispatch-runs", "--checkpoint", selection, "--non-interactive"])
+    }
+    if mode == "foreman-verify" && regex_match(selection, "^verify-[a-z][a-z0-9-]{0,63}$") {
+        command = ["/usr/local/bin/kujo", "run", "/opt/kujo-openclaw/foreman-workcell.kujo",
+            "--interpreter", "--isolated-imports", "--", "verify", selection]
+    }
+    if mode == "foreman-repair" && selection == "" {
+        command = ["/usr/local/bin/kujo", "run", "/opt/kujo-openclaw/foreman-workcell.kujo",
+            "--interpreter", "--isolated-imports", "--", "repair"]
+    }
+    if mode == "kennel-install" && selection == "" {
+        command = concat(run, ["install", "--project-dir", "/workspace"])
+    }
+    if mode == "muzzle-run" && regex_match(selection, "^[a-z][a-z0-9_-]{0,62}$") {
+        command = concat(run, ["run", "--json", "--policy", "enforce", "--validate-args", "--", selection])
+    }
+    if mode == "workflow-loop" && selection == "" {
+        command = ["/bin/bash", root + "/loop-engineering/scripts/run-workflow.sh", "--config", "loop.yml"]
+    }
+    if len(command) == 0 { return [] }
+    return concat(prefix, command)
+}
+
+export func product_exports(mode) {
+    if mode == "dispatch-decide" { return ["dispatch-runs"] }
+    if mode == "kennel-install" { return ["kennel.lock"] }
+    return []
+}
+
+export func product_plan(command, runtimes) {
+    if len(command) < 10 || command[3] != "kujo-openclaw-product" || !contains(runtimes, command[4]) { return {} }
+    for mode in keys(products) {
+        selected := ""
+        if mode == "dispatch-decide" && len(command) == 20 { selected = command[18] }
+        if mode == "foreman-verify" || mode == "muzzle-run" { selected = command[len(command) - 1] }
+        expected := product_command(mode, selected, command[4])
+        if len(expected) > 0 && to_json(expected) == to_json(command) {
+            return {"mode": mode, "selection": selected, "source_revision": revisions[products[mode]],
+                "runtime_sha256": command[4]}
+        }
+    }
+    return {}
+}

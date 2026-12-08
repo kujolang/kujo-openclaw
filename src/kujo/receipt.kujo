@@ -1,0 +1,4 @@
+from catalog import request
+from evidence import read_receipt
+
+print(to_json(read_receipt(request())))

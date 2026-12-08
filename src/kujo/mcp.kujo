@@ -1,0 +1,18 @@
+from catalog import failure, request
+from validation import document, report
+from src.make.schemas import validate_manifest_contract
+
+func inspect(req) {
+    parsed := document(req)
+    if !parsed["ok"] {return parsed}
+    manifest := parsed["value"]
+    if type(manifest) != "dict"||has_key(manifest, "server") == 0 {
+        return report(req, "mcp.manifest.validate", "structure", 1, 0)
+    }
+    result := validate_manifest_contract(manifest)
+    return report(req, "mcp.manifest.validate", "structure", result["error_count"], 0)
+}
+
+try {print(to_json(inspect(request())))} except error {
+    print(to_json(failure("mcp_manifest_unconfirmed", "The canonical MCP validator could not confirm the contract.")))
+}

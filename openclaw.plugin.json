@@ -1,0 +1,220 @@
+{
+  "id": "kujo-openclaw",
+  "name": "Kujo OpenClaw",
+  "description": "Discover Kujo capabilities and collect local repository-review evidence.",
+  "version": "0.11.0",
+  "skills": [
+    "./skills"
+  ],
+  "contracts": {
+    "tools": [
+      "kujo_doctor",
+      "kujo_discover",
+      "kujo_inspect",
+      "kujo_spec_validate",
+      "kujo_dispatch_validate",
+      "kujo_patchbrief",
+      "kujo_changebucket",
+      "kujo_shipcheck",
+      "kujo_receipt",
+      "kujo_workflow_inspect",
+      "kujo_workflow_run",
+      "kujo_workflow_status",
+      "kujo_eval_inline",
+      "kujo_workcell_inspect",
+      "kujo_source_inspect",
+      "kujo_lens_flow_validate",
+      "kujo_mcp_repository_profile",
+      "kujo_kennel_validate",
+      "kujo_howl_validate",
+      "kujo_howl_render",
+      "kujo_concord_scan",
+      "kujo_fence_check",
+      "kujo_tribunal_validate",
+      "kujo_foreman_change",
+      "kujo_source_preview",
+      "kujo_source_format",
+      "kujo_source_workcell_plan",
+      "kujo_source_execute",
+      "kujo_dispatch_checkpoint_decide",
+      "kujo_foreman_repair",
+      "kujo_foreman_verify",
+      "kujo_kennel_install",
+      "kujo_muzzle_run",
+      "kujo_workflows_loop",
+      "kujo_runtime_source_run",
+      "kujo_starter_preview",
+      "kujo_starter_create",
+      "kujo_starter_inspect",
+      "kujo_foreman_plan",
+      "kujo_foreman_judge",
+      "kujo_packwrite_validate",
+      "kujo_packwrite_summary",
+      "kujo_dossier_report",
+      "kujo_watchdog_health",
+      "kujo_rag_ingest",
+      "kujo_rag_query",
+      "kujo_mcp_validate",
+      "kujo_redact_inline",
+      "kujo_dossier_validate",
+      "kujo_versionseal_validate",
+      "kujo_workcell_plan",
+      "kujo_workcell_doctor",
+      "kujo_workcell_run",
+      "kujo_workcell_receipt",
+      "kujo_factory_verify_export",
+      "kujo_factory_plan",
+      "kujo_factory_run",
+      "kujo_factory_receipt",
+      "kujo_handoff_prepare",
+      "kujo_workflow_history",
+      "kujo_scout_inspect",
+      "kujo_scent_pack",
+      "kujo_mcp_scaffold_preview",
+      "kujo_mcp_scaffold_generate",
+      "kujo_casefile_log",
+      "kujo_casefile_capture",
+      "kujo_runledger_start",
+      "kujo_runledger_finish",
+      "kujo_runledger_correlate",
+      "kujo_runledger_report",
+      "kujo_agents_smoke",
+      "kujo_watchdog_read",
+      "kujo_leash_status",
+      "kujo_leash_deliver",
+      "kujo_gateway_list",
+      "kujo_gateway_call",
+      "kujo_watchdog_record",
+      "kujo_knowledge_preview",
+      "kujo_knowledge_index",
+      "kujo_knowledge_status",
+      "kujo_knowledge_query",
+      "kujo_knowledge_recover",
+      "kujo_packwrite_init",
+      "kujo_tribunal_review_mock",
+      "kujo_lens_page_check"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "reviewAgents": {
+        "description": "OpenClaw agent IDs authorized for review and evidence lookup in operator-bound workspaces.",
+        "type": "array",
+        "maxItems": 32,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        }
+      },
+      "watchdogPort": {
+        "description": "Optional local Watchdog port for a fixed loopback health probe.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "workflowAgents": {
+        "description": "Agent IDs authorized for operator-bound plans, local session RAG, and RunLedger records. Each execution or record mutation requires native approval.",
+        "type": "array",
+        "maxItems": 32,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        }
+      },
+      "leashPort": {
+        "description": "Optional operator-bound TCP port for the local Leash daemon on 127.0.0.1.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "abilityGatewayPort": {
+        "description": "Optional operator-bound TCP port for the local Ability Gateway on 127.0.0.1.",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "watchdogReadPaths": {
+        "description": "Explicit allowlist of exact Watchdog API paths. Omit to disable API reads.",
+        "type": "array",
+        "maxItems": 32,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "enum": [
+            "/healthz",
+            "/readyz",
+            "/api/stats"
+          ]
+        }
+      },
+      "abilityGatewayIds": {
+        "description": "Exact Ability IDs visible and callable through the configured gateway.",
+        "type": "array",
+        "maxItems": 64,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]{2,199}$"
+        }
+      },
+      "abilityGatewayOutput": {
+        "description": "Optional per-Ability allowlist of top-level scalar result fields that may enter OpenClaw transcripts.",
+        "type": "array",
+        "maxItems": 64,
+        "items": {
+          "type": "object",
+          "required": [
+            "abilityId",
+            "fields"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "abilityId": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]{2,199}$"
+            },
+            "fields": {
+              "type": "array",
+              "maxItems": 32,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,63}$"
+              }
+            }
+          }
+        }
+      },
+      "watchdogTelemetry": {
+        "type": "boolean",
+        "description": "Explicitly allow metadata-only approved events to the configured loopback Watchdog daemon."
+      },
+      "knowledgePaths": {
+        "description": "Operator-approved relative corpus directories for offline knowledge indexing.",
+        "type": "array",
+        "maxItems": 16,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "maxLength": 320,
+          "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/){0,4}[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+        }
+      },
+      "lensPort": {
+        "type": "integer",
+        "minimum": 2,
+        "maximum": 65535,
+        "description": "Port of the approved loopback application for Lens."
+      },
+      "lensNodeModules": {
+        "type": "string",
+        "maxLength": 2048,
+        "description": "Operator-provisioned trusted Node module directory with the pinned Lens browser dependencies."
+      }
+    }
+  }
+}

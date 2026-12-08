@@ -1,0 +1,20 @@
+from catalog import failure, request
+from src.validator import validate_manifest_declarations
+
+func run(event) {
+    manifest := parse_toml(event["document"])
+    if type(manifest) != "dict" {
+        return failure("invalid_manifest", "Supply a Kennel TOML document.")
+    }
+    result := validate_manifest_declarations(manifest)
+    return {
+        "ok": true, "valid": result["ok"], "errors": len(result["errors"]), "warnings": len(result["warnings"]),
+        "document_sha256": event["document_sha256"], "revision": event["revision"], "dependencies_resolved": false
+    }
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("invalid_manifest", "The Kennel manifest could not be validated.")))
+}

@@ -1,0 +1,70 @@
+from catalog import failure, value
+from src.workflows.loader import load_workflow_from_spec
+
+export func name_allowed(name) {
+    return type(name) == "string"&&regex_match(name, "^[a-z][a-z0-9_-]{0,62}$")
+}
+
+func fields_allowed(record, allowed) {
+    if type(record) != "dict" {return false}
+    for key in keys(record) {if !contains(allowed, key) {return false}}
+    return true
+}
+
+func artifact_allowed(artifact) {
+    if !fields_allowed(artifact, ["path", "sha256"]) {return false}
+    path := value(artifact, "path", null)
+    expected := value(artifact, "sha256", null)
+    if type(path) != "string"||type(expected) != "string"||!regex_match(expected, "^[a-f0-9]{64}$")||
+    byte_length(path) > 240||!regex_match(path, "^[A-Za-z0-9._/-]+$") {return false}
+    for part in split(path, "/") {
+        if part == ""||part == "."||part == ".."||to_lower(part) == ".git" {return false}
+    }
+    return true
+}
+
+export func resolve_plan(raw) {
+    if !fields_allowed(raw, ["workflow", "artifacts"]) {return failure("invalid_plan", "Expected a workflow and artifact map.")}
+    spec := value(raw, "workflow", null)
+    artifacts := value(raw, "artifacts", null)
+    if !fields_allowed(spec, ["id", "name", "steps", "max_parallel_steps"])||type(artifacts) != "dict"||
+    !name_allowed(value(spec, "id", null))||type(value(spec, "name", null)) != "string"||len(spec["name"]) > 100 {
+        return failure("invalid_plan", "Expected a bounded Dispatch artifact verification workflow.")
+    }
+    steps := value(spec, "steps", null)
+    parallel := value(spec, "max_parallel_steps", 1)
+    if type(steps) != "array"||len(steps) == 0||len(steps) > 16||
+    type(parallel) != "int"||parallel < 1||parallel > 4 {
+        return failure("invalid_plan", "Use one to sixteen steps and a parallel limit between one and four.")
+    }
+    admitted := []
+    ids := []
+    for step in steps {
+        if !fields_allowed(step, ["id", "name", "type", "tool_name", "depends_on", "output_key"])||
+        !name_allowed(value(step, "id", null))||type(value(step, "name", null)) != "string"||
+        len(step["name"]) > 100||value(step, "type", "") != "tool"||
+        value(step, "tool_name", "") != "kujo_artifact_sha256"||!name_allowed(value(step, "output_key", null))||
+        step["output_key"] != step["id"]||contains(ids, step["id"])||
+        has_key(artifacts, step["id"]) == 0||!artifact_allowed(artifacts[step["id"]]) {
+            return failure("invalid_plan_step", "Only fixed artifact checksum steps with unique IDs are admitted.")
+        }
+        deps := value(step, "depends_on", [])
+        if type(deps) != "array"||len(deps) >= len(steps) {return failure("invalid_plan_dependencies", "Use bounded step dependencies.")}
+        prior := []
+        for dep in deps {
+            if !contains(ids, dep)||contains(prior, dep) {return failure("invalid_plan_dependencies", "Dependencies must name unique prior steps.")}
+            prior = push(prior, dep)
+        }
+        ids = push(ids, step["id"])
+        admitted = push(admitted, {"id": step["id"], "name": step["name"], "type": "tool",
+            "tool_name": "kujo_artifact_sha256", "depends_on": deps, "output_key": step["id"],
+            "effect_class": "none", "parallel_safe": true, "idempotency_key": "artifact-" + step["id"]})
+    }
+    if len(keys(artifacts)) != len(steps) {return failure("invalid_plan", "Provide exactly one artifact per step.")}
+    loaded := load_workflow_from_spec({"id": spec["id"], "name": spec["name"], "steps": admitted,
+        "tools": ["kujo_artifact_sha256"], "input_schema": {"type":"dict"},
+        "max_parallel_steps": parallel, "budgets": {"max_steps": len(steps) + 1},
+        "default_retry_policy": {"max_attempts": 1, "base_delay_ms": 0, "max_delay_ms": 0}})
+    if !loaded["ok"] {return failure("dispatch_plan_rejected", "Dispatch rejected the workflow definition.")}
+    return {"ok": true, "workflow": loaded["workflow"], "artifacts": artifacts, "step_count": len(steps)}
+}

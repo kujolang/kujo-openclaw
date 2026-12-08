@@ -1,0 +1,72 @@
+from catalog import failure, value
+
+export func receipt_summary(receipt, req) {
+    outcome := value(receipt, "status", "")
+    if contains(["succeeded","failed","rejected","denied","cancelled","timed_out","incomplete"], outcome) == 0 {
+        outcome = "unknown"
+    }
+    result := value(receipt, "result", null)
+    counts := {}
+    if type(result) == "dict" {
+        details := value(result, "summary", {})
+        if type(details) == "dict" {
+            for key in ["files_changed","insertions","deletions","lines_added","lines_removed","total_checks",
+                        "failed_errors","failed_warnings","gate_passed","passed","failed","skipped"] {
+                count := value(details, key, null)
+                if type(count) == "int"||type(count) == "bool" {counts[key] = count}
+            }
+        }
+    }
+    policy := value(receipt["policy_decision"], "outcome", "")
+    if contains(["allow","deny","approval_required"], policy) == 0 {policy = "unknown"}
+    error_code := ""
+    if type(receipt["error"]) == "dict" {error_code = value(receipt["error"], "code", "")}
+    if contains(["repository_configuration_unavailable","repository_executable_configuration",
+                 "ability_audit_failed_after_execution","ability_forbidden"], error_code) == 0 {error_code = ""}
+    return {"schema": "kujo.openclaw.evidence/v1", "invocation_id": req["invocation_id"],
+        "canonical_receipt_id": receipt["receipt_id"], "canonical_receipt_sha256": sha256(to_json(receipt)),
+        "ability_id": req["ability"], "ability_version": receipt["ability_version"],
+        "definition_digest": receipt["definition_digest"], "status": outcome, "policy": policy,
+        "duration_ms": receipt["duration_ms"], "error_code": error_code, "summary": counts, "source_revisions": req["pack"]["revisions"],
+        "workspace_digest": sha256(req["config"]["repository"]), "checkout_digest": sha256(req["config"]["workspace_identity"]),
+        "context": req["context"], "approval": "operator_bound_read_only"}
+}
+
+export func retain(req, receipt) {
+    evidence := receipt_summary(receipt, req)
+    body := to_json(evidence)
+    digest := sha256(body)
+    envelope := {"body": body, "sha256": digest}
+    try {
+        if write_file_atomic_beneath(req["config"]["state"], "receipts/" + req["invocation_id"] + ".json", to_json(envelope), false) {
+            return {"ok": true, "evidence": evidence, "sha256": digest}
+        }
+    } except error {}
+    return failure("evidence_write_failed", "Review finished. Evidence publication could not be confirmed.")
+}
+
+export func read_receipt(req) {
+    id := req["input"]["invocation_id"]
+    file := ""
+    try {
+        file = read_file_beneath(req["config"]["state"], "receipts/" + id + ".json", 16384)
+    } except error {
+        return failure("receipt_unavailable", "No readable receipt for this session and invocation.")
+    }
+    try {
+        envelope := parse_json(file)
+        if sha256(envelope["body"]) != envelope["sha256"] {
+            return failure("receipt_integrity", "Evidence checksum failed.")
+        }
+        evidence := parse_json(envelope["body"])
+        if evidence["schema"] != "kujo.openclaw.evidence/v1"||evidence["invocation_id"] != id||
+        evidence["checkout_digest"] != sha256(req["config"]["workspace_identity"])||
+        evidence["context"]["session"] != req["context"]["session"]||
+        evidence["context"]["agent"] != req["context"]["agent"] {
+            return failure("receipt_unavailable", "No readable receipt for this session and invocation.")
+        }
+        return {"ok": true, "evidence": evidence, "sha256": envelope["sha256"]}
+    } except error {
+        return failure("receipt_integrity", "Evidence envelope is invalid.")
+    }
+}

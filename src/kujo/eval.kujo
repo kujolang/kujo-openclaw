@@ -1,0 +1,44 @@
+from catalog import failure, request, value
+from validation import document
+from src.checks import run_check
+
+func allowed_fields(record, allowed) {
+    if type(record) != "dict" {return false}
+    for key in keys(record) {if !contains(allowed, key) {return false}}
+    return true
+}
+
+func verify(req) {
+    parsed := document(req)
+    if !parsed["ok"] {return parsed}
+    suite := parsed["value"]
+    checks := value(suite, "tests", null)
+    if !allowed_fields(suite, ["tests"])||type(checks) != "array"||len(checks) < 1||len(checks) > 32 {
+        return failure("invalid_eval_suite", "Provide between one and thirty-two inline JSON checks.")
+    }
+    rows := []
+    index := 0
+    failures := 0
+    for check_row in checks {
+        if !allowed_fields(check_row, ["check","params"]) {return failure("invalid_eval_check", "Expected check and params.")}
+        name := value(check_row, "check", "")
+        params := value(check_row, "params", null)
+        allowed := []
+        if name == "json_matches_shape" {allowed = ["json","required_keys","shape","allow_extra"]}
+        if name == "json_value_equals" {allowed = ["json","json_path","expected","expected_type"]}
+        if len(allowed) == 0||!allowed_fields(params, allowed)||type(value(params, "json", null)) != "string" {
+            return failure("eval_check_denied", "Only inline JSON shape and value checks are admitted.")
+        }
+        result := run_check(name, params)
+        passed := value(result, "passed", value(result, "ok", false))
+        if !passed {failures = failures + 1}
+        index = index + 1
+        rows = push(rows, {"index":index,"check":name,"passed":passed})
+    }
+    return {"ok":true,"passed":failures == 0,"checks":rows,"failures":failures,
+        "source_revision":req["revision"],"document_sha256":sha256(req["input"]["document"])}
+}
+
+try {print(to_json(verify(request())))} except error {
+    print(to_json(failure("eval_unconfirmed", "The validator could not interpret the inline checks.")))
+}

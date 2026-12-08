@@ -1,0 +1,50 @@
+from git_review import standalone_config
+from catalog import failure, request
+from evidence import retain
+from repository_review import create_repository_review_registry, repository_review_policy
+from src.registry import list_ability_definitions
+from src.runtime import execute_ability
+
+func audit_writer(req) {
+    return func(phase, invocation, payload) {
+        id := invocation["invocation_id"] + "-" + phase
+        event := {"event_id": id, "phase": phase, "ability_id": invocation["ability_id"],
+            "definition_digest": invocation["definition_digest"], "time_ms": current_timestamp(),
+            "context": req["context"]}
+        if write_file_atomic_beneath(req["config"]["state"], "audit/" + id + ".json", to_json(event), false) {
+            return {"ok": true, "event_id": id}
+        }
+        return {"ok": false}
+    }
+}
+
+func invoke(req) {
+    if standalone_config(req) == false {
+        return failure("checkout_config_denied", "Repository Git configuration or index is outside the permitted standalone review profile.")
+    }
+    registry := create_repository_review_registry(req["pack"])
+    if registry["ok"] == false {return failure("registry_invalid", "Canonical Ability registry rejected the runtime configuration.")}
+    for candidate in list_ability_definitions(registry["registry"], "sdk") {
+        definition := candidate["definition"]
+        if definition["id"] == req["ability"] {
+            invocation := {
+                "schema": "kujo.ability.invocation/v1", "invocation_id": req["invocation_id"],
+                "ability_id": definition["id"], "ability_version": definition["version"],
+                "definition_digest": candidate["digest"], "input": {},
+                "principal": {"type": "workload", "id": "kujo-openclaw", "tenant_id": "local", "claims": {}},
+                "surface": "sdk", "request_id": req["invocation_id"], "trace_id": req["context"]["session"],
+                "idempotency_key": "", "approval": {}, "metadata": {}
+            }
+            result := execute_ability(registry["registry"], invocation, {"policy": repository_review_policy, "audit": audit_writer(req)})
+            if has_key(result, "receipt") == 0 {
+                return failure("ability_failed", "Canonical Ability returned no receipt.")
+            }
+            retained := retain(req, result["receipt"])
+            if retained["ok"] {retained["ok"] = result["ok"]}
+            return retained
+        }
+    }
+    return failure("binding_unavailable", "No canonical repository-review binding is available.")
+}
+
+print(to_json(invoke(request())))

@@ -1,0 +1,24 @@
+from catalog import failure, request
+from src.config import default_config
+from src.tribunal import review
+from src.integrity import verify
+
+func simulate(event) {
+    config := default_config()
+    config["tribunal"]["storage_dir"] := "hearing"
+    config["kujo_ai"]["mock_mode"] := true
+    outcome := review(config, "docket.md", event["panel"], "", "")
+    if !outcome["ok"] {
+        return failure("tribunal_review_unconfirmed", "Canonical Tribunal did not confirm the mock hearing.")
+    }
+    report := verify("hearing", outcome["runId"], "")
+    if !report["ok"] {
+        return failure("tribunal_integrity_failed", "Canonically generated artifacts did not pass integrity validation.")
+    }
+    return {"ok": true, "hearing_id": outcome["runId"], "source_revision": event["revision"], "mock": true,
+        "integrity_verified": true, "provider_requests": 0}
+}
+
+try { print(to_json(simulate(request()))) } except error {
+    print(to_json(failure("tribunal_review_unconfirmed", "Canonical Tribunal did not confirm a result.")))
+}

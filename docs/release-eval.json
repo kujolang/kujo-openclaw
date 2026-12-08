@@ -1,0 +1,14 @@
+{
+  "name": "kujo-openclaw-release-contract",
+  "tests": [
+    { "name": "Native manifest exists", "check": "file_exists", "params": { "path": "openclaw.plugin.json" } },
+    { "name": "Manifest declares a native skill", "check": "file_contains", "params": { "path": "openclaw.plugin.json", "expected": "./skills" } },
+    { "name": "Workspace default is operator managed", "check": "file_contains", "params": { "path": "docs/OPERATIONS.md", "expected": "defaults to empty" } },
+    { "name": "Evidence projection has an independent verifier", "check": "file_exists", "params": { "path": "src/kujo/verify-evidence.kujo" } },
+    { "name": "Workflow admission has a native hook", "check": "file_contains", "params": { "path": "index.mjs", "expected": "before_tool_call" } },
+    { "name": "Dispatch status checks stored evidence", "check": "file_exists", "params": { "path": "src/kujo/workflow_evidence.kujo" } },
+    { "name": "RunLedger uses canonical atomic updates", "check": "file_contains", "params": { "path": "src/kujo/runledger.kujo", "expected": "update_record" } },
+    { "name": "Workcell doctor uses a disposable probe", "check": "file_contains", "params": { "path": "src/host/workcell-runs.mjs", "expected": "Environment probe" } },
+    { "name": "Distribution records the remaining gates", "check": "file_contains", "params": { "path": "docs/VERIFICATION.md", "expected": "Public release gates" } }
+  ]
+}

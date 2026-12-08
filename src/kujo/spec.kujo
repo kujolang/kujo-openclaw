@@ -1,0 +1,16 @@
+from catalog import failure, request
+from validation import document, report
+from src.validate import validate_spec
+
+func validate(req) {
+    parsed := document(req)
+    if parsed["ok"] == false {return parsed}
+    try {
+        result := validate_spec(parsed["value"])
+        return report(req, "spec.validate", "schema", len(result["errors"]), len(result["warnings"]))
+    } except error {
+        return failure("validator_rejected_input", "The Spec validator could not interpret this document.")
+    }
+}
+
+print(to_json(validate(request())))

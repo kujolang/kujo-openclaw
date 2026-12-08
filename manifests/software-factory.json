@@ -1,0 +1,48 @@
+{
+  "revision": "8c9d6bc2c4716893fdc91d6e14815cd9f7eba92d",
+  "tree": {
+    "bin": {
+      "tree_files": 1,
+      "tree_bytes": 9622,
+      "tree_sha256": "01b8bba2aa5f4cba14424ab5b78dc6a444495e998620f193b8a71c0773c2750b"
+    },
+    "factory": {
+      "tree_files": 141,
+      "tree_bytes": 1092693,
+      "tree_sha256": "7705bb12ce1b67bd5b9593978d8b700bf51e4ceadf023d491e67c51e7ca5587d"
+    },
+    "config": {
+      "tree_files": 25,
+      "tree_bytes": 966380,
+      "tree_sha256": "b4741bbb383870cee08e34c65f3edc926e204bb747ae7445eff44250c65e070a"
+    },
+    "scripts": {
+      "tree_files": 56,
+      "tree_bytes": 173281,
+      "tree_sha256": "a5af9895e2357dd82a5ebe6576b6e5ddee758060ac1df40c2b61b2cc76d52e68"
+    },
+    "package.json": {
+      "bytes": 1513,
+      "sha256": "450d81f81c67d686f5fce71a4b2003e33de66e5e9059786ecac7142e64a895cb"
+    },
+    "package-lock.json": {
+      "bytes": 10112,
+      "sha256": "71b4bbbfbb22710a0e7f612079f51a4860ff91fb7910e7155962fb3ebdbd706e"
+    },
+    "sources.lock.json": {
+      "bytes": 941,
+      "sha256": "67407995783d72ab15328c7eb1d18a98fb75d140e98091dbcfea05fab07efca4"
+    }
+  },
+  "runtime_version": "1.9.0",
+  "runtimes": {
+    "darwin-x64": {
+      "bytes": 44428408,
+      "sha256": "657879720c5f51e9598715ec4b5455f51d18774cc89b919b8863b41db4cfc007"
+    },
+    "linux-x64": {
+      "bytes": 49527952,
+      "sha256": "5ffc7425f084f727e67c63e98319820a8ec1ba3e729fc331476e387a9bc374a6"
+    }
+  }
+}

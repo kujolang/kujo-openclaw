@@ -1,0 +1,15 @@
+from catalog import failure, request
+from src.config import default_config
+from src.tribunal import validate_docket
+
+func run(event) {
+    result := validate_docket(default_config(), join_path(event["root"], "proposal.md"))
+    return {"ok": true, "valid": result["ok"], "document_sha256": event["document_sha256"],
+        "revision": event["revision"], "review_started": false}
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("tribunal_unconfirmed", "Tribunal could not validate the supplied docket.")))
+}

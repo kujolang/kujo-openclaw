@@ -1,0 +1,28 @@
+from catalog import failure, request
+from src.config import config_defaults
+from src.validate import validate_run, summary_run
+
+func run(event) {
+    cfg := config_defaults()
+    mut result := null
+    if event["tool"] == "kujo_packwrite_summary" {
+        result = summary_run(event["root"], cfg)
+    } else {
+        result = validate_run(event["root"], cfg)
+    }
+    mut view := {
+        "ok": true, "valid": result["ok"], "errors": len(result["errors"]), "warnings": len(result["warnings"]),
+        "document_sha256": event["document_sha256"], "revision": event["revision"], "provider_called": false
+    }
+    if has_key(result, "phase_count") {
+        view["phases"] := result["phase_count"]
+        view["missing"] := len(result["missing_files"])
+    }
+    return view
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("packwrite_unconfirmed", "The pack could not be checked.")))
+}

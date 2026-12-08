@@ -1,0 +1,29 @@
+from catalog import failure, request
+from src.snapshot import validate_snapshot_references
+from src.checks.spec_eval import check_spec_eval
+from src.checks.manifest_docs import check_manifest_docs
+from src.checks.version_consistency import check_version_consistency
+from src.checks.example_validity import check_example_validity
+from src.checks.source_of_truth import check_source_of_truth
+
+func scan(event) {
+    root := event["root"]
+    if len(validate_snapshot_references(root)) > 0 {
+        return failure("snapshot_reference_denied", "Concord document references must stay within the supplied snapshot.")
+    }
+    counts := {
+        "spec_eval": len(check_spec_eval(root)),
+        "manifest_docs": len(check_manifest_docs(root)),
+        "versions": len(check_version_consistency(root)),
+        "examples": len(check_example_validity(root, "")),
+        "sources_of_truth": len(check_source_of_truth(root))
+    }
+    return {"ok": true, "findings": counts, "cli_executed": false, "document_sha256": event["document_sha256"],
+        "revision": event["revision"]}
+}
+
+try {
+    print(to_json(scan(request())))
+} except error {
+    print(to_json(failure("concord_unconfirmed", "Concord could not confirm the static scan.")))
+}

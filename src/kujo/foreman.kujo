@@ -1,0 +1,30 @@
+from catalog import failure, request
+from src.engine import plan_verification
+from src.judge import decide
+
+func run(event) {
+    if event["tool"] == "kujo_foreman_plan" {
+        planned := plan_verification(event["root"])
+        mut checks := []
+        for item in planned["checks"] {
+            checks = push(checks, {"id": item["id"], "required": item["required"]})
+        }
+        return {"ok": true, "plan_available": planned["ok"], "checks": checks,
+            "checks_executed": false, "revision": event["revision"]}
+    }
+    input := parse_json(event["document"])
+    if type(input) != "dict" {
+        return failure("invalid_foreman_document", "Supply the Foreman run as a JSON object.")
+    }
+    finding := decide(input)
+    return {"ok": true, "simulated_disposition": finding["disposition"], "required_checks": finding["required_checks"],
+        "blockers": len(finding["blockers"]), "notes": len(finding["notes"]),
+        "verified_evidence": false, "release_authorized": false, "document_sha256": event["document_sha256"],
+        "revision": event["revision"]}
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("foreman_unconfirmed", "Foreman could not confirm the requested evaluation.")))
+}

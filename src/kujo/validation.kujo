@@ -1,0 +1,17 @@
+from catalog import failure
+
+export func document(req) {
+    body := req["input"]["document"]
+    if byte_length(body) > 48000 {return failure("document_too_large", "The inline JSON exceeds the byte limit.")}
+    try {
+        value := parse_json(body)
+        if type(value) == "dict" {return {"ok": true, "value": value}}
+    } except error {}
+    return failure("invalid_json_document", "Provide a valid JSON object.")
+}
+
+export func report(req, operation, phase, errors, warnings) {
+    return {"ok": true, "valid": errors == 0, "operation": operation, "phase": phase,
+        "errors": errors, "warnings": warnings, "source_revision": req["revision"],
+        "document_sha256": sha256(req["input"]["document"]), "checks_executed": false}
+}

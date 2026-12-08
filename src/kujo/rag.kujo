@@ -1,0 +1,61 @@
+from catalog import failure, request, value
+from src.config import default_config
+from src.parsers import parse_file_beneath
+from src.chunking import chunk_documents
+from src.embeddings import embed_chunks
+from src.vector_store import build_index, persist_index_with_config, load_index_with_config
+from src.retrieval import hybrid_search_with_stage_timings
+
+func ingest(event, cfg) {
+    root := event["root"]
+    mut documents := []
+    for name in event["files"] {
+        mut document := parse_file_beneath(join_path(root, name), cfg, root, name)
+        document["path"] := name
+        document["doc_id"] := substring(sha256(name + "\n" + document["content"]), 0, 24)
+        documents = push(documents, document)
+    }
+    chunks := chunk_documents(documents, cfg)
+    if len(chunks) == 0 || len(chunks) > 128 {
+        return failure("invalid_corpus_size", "Supply text that produces from 1 to 128 indexed chunks.")
+    }
+    index := build_index(chunks, embed_chunks(chunks, cfg), cfg)
+    index["meta"]["openclaw"] := {"approval_sha256": event["approval"], "context": event["context"]}
+    saved := persist_index_with_config(event["file"], index, cfg)
+    if !saved["ok"] {
+        return failure("rag_index_unconfirmed", "The canonical index could not be verified.")
+    }
+    return {"ok": true, "documents": len(documents), "chunks": len(chunks), "index_sha256": saved["sha256"],
+        "embedding_provider":"hash", "revision": event["revision"]}
+}
+
+func query(event, cfg) {
+    index := load_index_with_config(event["file"], cfg)
+    if has_key(index["meta"], "load_error") {
+        return failure("rag_index_unavailable", "The canonical index could not be read.")
+    }
+    cfg["top_k"] := event["limit"]
+    found := hybrid_search_with_stage_timings(index, event["question"], cfg)
+    if has_key(found, "error") {
+        return failure("rag_query_unconfirmed", "Canonical retrieval did not return a result.")
+    }
+    mut citations := []
+    for row in found["results"] {
+        citations = push(citations, {"document": row["path"], "line_start": row["line_start"], "line_end": row["line_end"],
+            "chunk_id": row["chunk_id"], "score": row["score"]})
+    }
+    return {"ok": true, "citations": citations, "count": len(citations), "embedding_provider":"hash", "revision": event["revision"]}
+}
+
+func run(event) {
+    cfg := default_config()
+    cfg["embedding_cache_enabled"] := false
+    if event["tool"] == "kujo_rag_ingest" { return ingest(event, cfg) }
+    return query(event, cfg)
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("rag_unconfirmed", "Kujo RAG could not confirm the operation.")))
+}

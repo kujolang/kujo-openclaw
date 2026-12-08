@@ -1,0 +1,82 @@
+from catalog import failure, request, value
+from plan import resolve_plan
+from src.core.state import create_run_state, status_is_terminal
+from src.core.runner import run_workflow
+from src.tools.tool import create_tool_registry, create_tool, register_tool
+
+func verify_artifact(root, artifact) {
+    actual := ""
+    try {actual = sha256_file_beneath(root, artifact["path"], 2097152)["sha256"]} except error {
+        return {"ok":false,"error":{"code":"artifact_unavailable","message":"The approved artifact could not be read safely.","retryable":false}}
+    }
+    if actual != artifact["sha256"] {
+        return {"ok":false,"error":{"code":"artifact_checksum_mismatch","message":"The artifact digest differs from the approved plan.","retryable":false}}
+    }
+    return {"ok":true,"data":{"sha256":actual,"verified":true}}
+}
+
+func publish(root, name, payload) {
+    body := to_json(payload)
+    return write_file_atomic_beneath(root, name, to_json({"body":body, "sha256":sha256(body)}), false)
+}
+
+func run(req, plan, digest) {
+    root := req["run_directory"]
+    options := {"output_root":root, "interactive":false, "auto_approve":false, "command_name":"kujo-openclaw"}
+    started := {"schema":"kujo.openclaw.workflow/v1", "status":"admitted",
+        "workflow_id":plan["workflow"]["id"], "run_id":req["run_id"], "plan_sha256":digest,
+        "approval_digest":req["approval"], "context":req["context"], "product_revision":req["revision"],
+        "workspace_sha256":sha256(req["config"]["workspace_identity"]), "start_ms":current_timestamp()}
+    if has_key(req["input"], "replay_of") {started["replay_of"] := req["input"]["replay_of"]}
+    if !publish(root, "admission.json", started) {return failure("workflow_admission_write_failed", "Approval recording failed.")}
+    handler := func(input, context) {
+        return verify_artifact(req["repository"], plan["artifacts"][context["step_id"]])
+    }
+    registry := register_tool(create_tool_registry(), create_tool("kujo_artifact_sha256",
+        "Verify a confined, operator-pinned artifact", {"type":"dict"}, {"type":"dict"}, handler, null))
+    state := create_run_state(plan["workflow"], {}, root, options)
+    options["tool_authorization_policy"] := func(input) {return input["tool_name"] == "kujo_artifact_sha256"}
+    output := run_workflow(plan["workflow"], state, registry, options)
+    settled := value(output, "run_state", {})
+    if !status_is_terminal(value(settled, "status", "")) {
+        return failure("workflow_unconfirmed", "Dispatch did not retain a confirmed terminal state.")
+    }
+    steps := []
+    for step in value(settled, "steps", []) {
+        steps = push(steps, {"id":step["id"],"status":step["status"]})
+    }
+    started["dispatch_run_id"] := state["run_id"]
+    started["status"] := value(settled, "status", "unknown")
+    started["steps"] := steps
+    started["completed_ms"] := current_timestamp()
+    artifacts := {}
+    for name in ["state.json","trace.json"] {
+        path := state["run_id"] + "/" + name
+        artifacts[name] := sha256_file_beneath(root, path, 524288)
+    }
+    started["dispatch_artifacts"] := artifacts
+    if !publish(root, "result.json", started) {return failure("workflow_result_write_failed", "Review retained Dispatch state before retrying.")}
+    return {"ok":output["ok"],"evidence":started,"sha256":sha256(to_json(started))}
+}
+
+func handle(req) {
+    raw := req["plan"]
+    digest := sha256(raw)
+    try {
+        plan := resolve_plan(parse_json(raw))
+        if !plan["ok"] {return plan}
+        id := plan["workflow"]["id"]
+        if req["tool"] == "kujo_workflow_run" {
+            if digest != req["input"]["plan_sha256"]||req["workspace_sha256"] != req["input"]["workspace_sha256"]||id != req["input"]["workflow_id"] {
+                return failure("workflow_plan_changed", "Inspect the current plan and request approval again.")
+            }
+            return run(req, plan, digest)
+        }
+        return {"ok":true,"workflow_id":id,"plan_sha256":digest,"step_count":plan["step_count"],
+            "plan":parse_json(raw), "workspace_sha256":value(req,"workspace_sha256",null), "product_revision":req["revision"]}
+    } except error {
+        return failure("workflow_unconfirmed", "Dispatch did not confirm completion. Inspect retained state before retrying.")
+    }
+}
+
+print(to_json(handle(request())))

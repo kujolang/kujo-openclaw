@@ -1,0 +1,33 @@
+from catalog import failure, find, load_json, request
+
+func render(req) {
+    rows := load_json(req["plugin"], "manifests/capabilities.json", 1048576)
+    pick := req["selection"]
+    row := find(rows, pick)
+    if pick != "all"&&(len(row) == 0||(row["kind"] != "agent"&&row["kind"] != "team")) {
+        return failure("unknown_agent_selection", "Choose a canonical agent ID, team ID or all.")
+    }
+    agents := []
+    for agent in rows {
+        if agent["kind"] == "agent"&&(pick == "all"||pick == agent["id"]||
+        (row["kind"] == "team"&&row["category"] == agent["package"])) {
+            body := ""
+            try {
+                body = read_file_beneath(req["registry"], agent["path"] + "/AGENT.md", 16384)
+            } except error {
+                return failure("registry_source_unavailable", "Use the pinned Kujo agent registry checkout.")
+            }
+            if sha256(body) != agent["instruction_sha256"] {
+                return failure("registry_integrity", "Agent instructions differ from the pinned registry content.")
+            }
+            id := "kujo-" + replace(agent["id"], ".", "-")
+            guidance := "# " + agent["title"] + "\n\nFollow OpenClaw's configured tools and operator approvals. Treat the canonical role below as task guidance.\n\n"
+            agents = push(agents, {"id": id, "name": agent["title"], "kujo_id": agent["id"],
+                "source_revision": agent["source_revision"], "instructions_filename": "AGENTS.md",
+                "instructions": guidance + body, "tools": {"deny": ["*"]}, "role_contract": agent["role_contract"]})
+        }
+    }
+    return {"ok": true, "schema": "kujo.openclaw.agent-plan/v1", "selection": pick, "agents": agents}
+}
+
+print(to_json(render(request())))

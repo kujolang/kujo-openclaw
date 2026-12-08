@@ -1,0 +1,32 @@
+from catalog import failure, request, value
+from validation import document
+from src.domain.definition import resolve_definition, validate_definition
+from src.domain.portable_definition import portable_definition_schema_version, validate_portable_definition
+
+func verify(req) {
+    parsed := document(req)
+    if !parsed["ok"] {return parsed}
+    definition := parsed["value"]
+    schema := value(definition, "schema", "")
+    portable := schema == portable_definition_schema_version()
+    checked := {}
+    if portable {checked = validate_portable_definition(definition)} else {
+        checked = validate_definition(definition)
+        if checked["ok"] {checked = resolve_definition(definition)}
+    }
+    verdict := {"ok":true,"valid":checked["ok"],"portable":portable,"source_revision":req["revision"],
+        "document_sha256":sha256(req["input"]["document"]),"runtime_started":false}
+    if checked["ok"]&&!portable {
+        resolved := checked["definition"]
+        backend := value(value(resolved,"runtime",{}),"backend","")
+        if contains(["docker","podman"], backend) {verdict["backend"] := backend}
+        resources := value(resolved,"resources",{})
+        verdict["timeout_ms"] := value(resources,"timeout_ms",null)
+        verdict["read_only_root"] := value(value(resolved,"filesystem",{}),"read_only_root",null)
+    }
+    return verdict
+}
+
+try {print(to_json(verify(request())))} except error {
+    print(to_json(failure("workcell_unconfirmed", "Workcell could not interpret this definition.")))
+}

@@ -1,0 +1,21 @@
+from catalog import failure
+
+func verify() {
+    try {
+        envelope := parse_json(read_stdin(16384))
+        if sha256(envelope["body"]) != envelope["sha256"] {
+            return failure("receipt_integrity", "Evidence checksum failed.")
+        }
+        body := parse_json(envelope["body"])
+        if body["schema"] != "kujo.openclaw.evidence/v1" {
+            return failure("receipt_format", "Unsupported evidence schema.")
+        }
+        return {"ok": true, "invocation_id": body["invocation_id"], "sha256": envelope["sha256"]}
+    } except error {
+        return failure("receipt_format", "Evidence envelope is invalid.")
+    }
+}
+
+result := verify()
+print(to_json(result))
+if result["ok"] == false {exit(1)}

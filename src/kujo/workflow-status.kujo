@@ -1,0 +1,4 @@
+from catalog import request
+from workflow_evidence import inspect_workflow
+
+print(to_json(inspect_workflow(request())))

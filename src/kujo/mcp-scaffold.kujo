@@ -1,0 +1,31 @@
+from catalog import failure, request
+from src.commands.make import run_make_command
+
+func invoke(event) {
+    args := ["make", event["repository"], "--out", event["output"] + "/server", "--artifacts",
+        event["output"] + "/artifacts", "--no-ai"]
+    preview := run_make_command(push(args, "--dry-run"))
+    if !preview["ok"] { return failure("mcp_preview_unconfirmed", "Canonical MCP could not analyze this checkout.") }
+    parts := split(preview["summary"], "\n")
+    if len(parts) < 2 || parts[0] != "Dry run complete" {
+        return failure("mcp_preview_unconfirmed", "Canonical MCP returned an unexpected preview.")
+    }
+    profile := parse_json(parts[1])
+    digest := sha256(preview["summary"])
+    if event["mode"] == "preview" {
+        return {"ok": true, "preview_sha256": digest, "safe_operations": len(profile["safe_operations"]),
+            "risky_operations": len(profile["risky_operations"]), "source_revision": event["revision"]}
+    }
+    if digest != event["preview_sha256"] {
+        return failure("mcp_preview_changed", "Review the updated repository profile before generating a scaffold.")
+    }
+    generated := run_make_command(args)
+    if !generated["ok"] || !generated["validation"]["passed"] {
+        return failure("mcp_generation_unconfirmed", "Canonical MCP generation or manifest verification failed.")
+    }
+    return {"ok": true, "preview_sha256": digest, "source_revision": event["revision"]}
+}
+
+try { print(to_json(invoke(request()))) } except error {
+    print(to_json(failure("mcp_scaffold_unconfirmed", "Canonical MCP did not confirm the requested result.")))
+}

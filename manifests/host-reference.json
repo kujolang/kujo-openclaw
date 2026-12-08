@@ -1,0 +1,359 @@
+[
+  {
+    "id": "pi:kujo_doctor",
+    "title": "Doctor",
+    "kind": "host-capability",
+    "category": "core",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": null,
+    "approval": false,
+    "declared_effect": "read-only diagnostics",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_status",
+    "title": "Status",
+    "kind": "host-capability",
+    "category": "core",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.runtime.version.inspect",
+    "approval": false,
+    "declared_effect": "read-only version probe",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_check",
+    "title": "Check",
+    "kind": "host-capability",
+    "category": "core",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.runtime.source.check",
+    "approval": false,
+    "declared_effect": "read-only validation",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_scout",
+    "title": "Scout",
+    "kind": "host-capability",
+    "category": "understand",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.scout.repository.inspect",
+    "approval": true,
+    "declared_effect": "may write a repository report",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_scent",
+    "title": "Scent",
+    "kind": "host-capability",
+    "category": "understand",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.scent.context.pack",
+    "approval": false,
+    "declared_effect": "dry-run by default",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_review_changes",
+    "title": "PatchBrief",
+    "kind": "host-capability",
+    "category": "review",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.patchbrief.changes.summarize",
+    "approval": false,
+    "declared_effect": "writes a review artifact",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_changebucket",
+    "title": "ChangeBucket",
+    "kind": "host-capability",
+    "category": "review",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.changebucket.changes.measure",
+    "approval": false,
+    "declared_effect": "writes a footprint report",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_shipcheck",
+    "title": "ShipCheck",
+    "kind": "host-capability",
+    "category": "ship",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.shipcheck.repository.scan",
+    "approval": true,
+    "declared_effect": "runs project checks",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_runledger",
+    "title": "RunLedger",
+    "kind": "host-capability",
+    "category": "ship",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.runledger.runs.start",
+    "approval": true,
+    "declared_effect": "writes local run data",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_dispatch_run",
+    "title": "Dispatch",
+    "kind": "host-capability",
+    "category": "orchestrate",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.dispatch.workflow.run",
+    "approval": true,
+    "declared_effect": "runs a workflow and writes state",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_agents_smoke",
+    "title": "Agents SDK",
+    "kind": "host-capability",
+    "category": "orchestrate",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": null,
+    "approval": true,
+    "declared_effect": "runs deterministic fixtures",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_mcp_make",
+    "title": "MCP",
+    "kind": "host-capability",
+    "category": "extend",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.hermes.mcp.make.execute",
+    "approval": true,
+    "declared_effect": "writes generated scaffolding",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_rag_query",
+    "title": "RAG",
+    "kind": "host-capability",
+    "category": "extend",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.rag.knowledge.query",
+    "approval": false,
+    "declared_effect": "read-only local query",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_ability_list",
+    "title": "Ability discovery",
+    "kind": "host-capability",
+    "category": "extend",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.ability.catalog.list",
+    "approval": false,
+    "declared_effect": "configured-origin network read",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_ability_call",
+    "title": "Ability execution",
+    "kind": "host-capability",
+    "category": "extend",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": null,
+    "approval": true,
+    "declared_effect": "runs a server-authorized operation with declared effects",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_watchdog",
+    "title": "Watchdog",
+    "kind": "host-capability",
+    "category": "observe",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": "kujo.watchdog.service.health",
+    "approval": false,
+    "declared_effect": "configured-origin network read",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  },
+  {
+    "id": "pi:kujo_leash_approval",
+    "title": "Leash",
+    "kind": "host-capability",
+    "category": "observe",
+    "owner": "kujo-pi",
+    "profiles": [
+      "full",
+      "custom"
+    ],
+    "execution": "inventory",
+    "status": "Unsupported by the host",
+    "canonical_equivalent": null,
+    "approval": true,
+    "declared_effect": "writes an approved service event",
+    "source": {
+      "repository": "kujo-pi",
+      "commit": "96916a4318ae60b666960fba338ab141908f866e",
+      "path": "src/capabilities.mjs"
+    }
+  }
+]

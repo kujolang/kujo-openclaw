@@ -1,0 +1,33 @@
+from catalog import failure, request
+from src.detect import detect_document
+from src.policy import parse_policy_yaml
+from src.transform import transform_document
+from src.verify import verify_document
+
+func redact(req) {
+    body := req["input"]["document"]
+    if type(body) != "string"||byte_length(body) > 16000 {return failure("invalid_input", "Provide at most 16,000 UTF-8 bytes.")}
+    loaded := parse_policy_yaml(read_file_beneath(req["dependency"], "policies/external-safe.yaml", 16384))
+    if !loaded["ok"] {return failure("redact_policy_invalid", "The pinned external-safe policy could not be loaded.")}
+    policy := loaded["policy"]
+    doc := {"source_path":"","input_type":"text","content":body,"metadata":{},"warnings":[]}
+    detected := detect_document(doc, policy)
+    if !detected["ok"] {return failure("redact_unconfirmed", "Redact could not finish detection.")}
+    summary := {"ok":true,"detections":len(detected["detections"]),"source_revision":req["revision"],"policy":"external-safe"}
+    if req["input"]["mode"] == "scan" {return summary}
+    if req["input"]["mode"] != "sanitize" {return failure("invalid_input", "Choose scan or sanitize.")}
+    transformed := transform_document(doc, detected["detections"], policy)
+    if !transformed["ok"] {return failure("redact_unconfirmed", "Redact could not finish sanitization.")}
+    updated := transformed["document"]
+    report := verify_document(updated, policy)
+    if report["risk_score"] != "low"||byte_length(updated["content"]) > 24576 {
+        return failure("redact_output_held", "The sanitized text did not pass the bounded deterministic verifier.")
+    }
+    summary["sanitized"] := updated["content"]
+    summary["verification_risk"] := report["risk_score"]
+    return summary
+}
+
+try {print(to_json(redact(request())))} except error {
+    print(to_json(failure("redact_unconfirmed", "Redact could not confirm the result.")))
+}

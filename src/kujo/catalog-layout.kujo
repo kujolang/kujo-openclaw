@@ -1,0 +1,15 @@
+# Generate the optional exact-lookup layout for the line-oriented canonical manifest.
+from catalog import parse_catalog_line
+
+raw := read_file_beneath(os_getcwd(), "manifests/capabilities.json", 1048576)
+rows := parse_json(raw)
+lines := split(raw, "\n")
+positions := {}
+assert(len(lines) == len(rows) + 3, "Expected one canonical catalog record per line")
+for index in range(0, len(rows)) {
+    row := parse_catalog_line(lines[index + 1])
+    assert(to_json(row) == to_json(rows[index]), "Expected one canonical catalog record per line")
+    assert(has_key(positions, row["id"]) == 0, "Duplicate canonical catalog ID")
+    positions[row["id"]] = index + 1
+}
+print(to_json({"sha256": sha256(raw), "lines": positions}))

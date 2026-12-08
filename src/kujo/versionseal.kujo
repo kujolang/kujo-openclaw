@@ -1,0 +1,10 @@
+from catalog import failure, request
+from record_validation import validate_record
+from src.domain import validate_command
+
+try {
+    print(to_json(validate_record(request(), "versionseal",
+        {"request":"request","reject":"reject","request-changes":"request-changes","revoke":"revoke","expire":"expire"}, validate_command)))
+} except error {
+    print(to_json(failure("record_unconfirmed", "VersionSeal could not validate the record.")))
+}

@@ -1,0 +1,19 @@
+from catalog import failure, request, value
+from validation import document, report
+from src.core.routing import validate_workflow_routing
+from src.workflows.loader import load_workflow_from_spec
+
+func validate(req) {
+    parsed := document(req)
+    if parsed["ok"] == false {return parsed}
+    try {
+        loaded := load_workflow_from_spec(parsed["value"])
+        if loaded["ok"] == false {return report(req, "dispatch.validate", "structure", 1, 0)}
+        result := validate_workflow_routing(loaded["workflow"])
+        return report(req, "dispatch.validate", "routing", len(value(result, "errors", [])), len(value(result, "warnings", [])))
+    } except error {
+        return failure("validator_rejected_input", "The Dispatch validator could not interpret this document.")
+    }
+}
+
+print(to_json(validate(request())))

@@ -1,0 +1,41 @@
+# Executed only inside the approved, immutable Workcell product image.
+from src.engine import plan_verification, run_verification
+from src.repair import apply_repair, propose_repairs
+
+func verify(id) {
+    for check in plan_verification(".")["checks"] {
+        if check["id"] == id {
+            result := run_verification(".", check, "/usr/local/bin/kujo")
+            print(to_json(result))
+            if result["status"] == "passed" { return 0 }
+            return 1
+        }
+    }
+    print(to_json({"status": "blocked", "code": "unknown_foreman_check"}))
+    return 2
+}
+
+func repair() {
+    input := parse_json(read_file(".kujo-openclaw-job/foreman-repair.json"))
+    path := input["path"]
+    if !regex_match(path, "^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\\.(txt|md)$") ||
+        !regex_match(input["expected_digest"], "^[a-f0-9]{64}$") { return 2 }
+    for proposal in propose_repairs(".", [path])["proposals"] {
+        if proposal["expected_digest"] == input["expected_digest"] && proposal["find"] == input["find"] &&
+            proposal["replace"] == input["replace"] {
+            current := read_file(path)
+            if len(split(current, proposal["find"])) != 2 { return 2 }
+            result := apply_repair(".", proposal, {"max_repair_files": 1, "max_repair_lines": 1}, {})
+            print(to_json(result))
+            if result["ok"] { return 0 }
+            return 1
+        }
+    }
+    print(to_json({"ok": false, "code": "unrecognized_foreman_proposal"}))
+    return 2
+}
+
+argv := args()
+if len(argv) == 2 && argv[0] == "verify" { exit(verify(argv[1])) }
+if len(argv) == 1 && argv[0] == "repair" { exit(repair()) }
+exit(2)

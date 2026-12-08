@@ -1,0 +1,54 @@
+from catalog import failure, request
+from validation import document
+from source_workcell import source_plan
+from product_workcell import product_exports, product_plan
+from src.domain.definition import resolve_definition, validate_definition
+
+func inspect(req) {
+    parsed := document(req)
+    if !parsed["ok"] {return parsed}
+    resolved := resolve_definition(parsed["value"])
+    if !resolved["ok"]||!validate_definition(resolved["definition"])["ok"] {return failure("workcell_plan_invalid", "The canonical Workcell validator rejected the definition.")}
+    d := resolved["definition"]
+    r := d["runtime"]
+    w := d["workspace"]
+    fs := d["filesystem"]
+    limits := d["resources"]
+    if r["backend"] != "docker"||r["build_context"] != ""||r["engine_runtime"] != ""||
+        !regex_match(r["image_digest"], "^sha256:[a-f0-9]{64}$")||
+        !ends_with(r["image"], "@" + r["image_digest"])||!r["require_digest"]||
+        r["signature_key"] != ""||r["require_signature"]||
+        w["strategy"] != "git-worktree"||w["mount_path"] != "/workspace"||
+        !contains(["host","rootless"], w["run_as"])||d["trust_profile"] != "contained-standard"||
+        d["network"]["mode"] != "none"||!fs["read_only_root"]||fs["seccomp_profile"] != ""||fs["apparmor_profile"] != ""||
+        len(d["secrets"]) != 0||len(d["environment"]["allow"]) != 0||len(d["environment"]["set"]) != 0||
+        d["cleanup"]["keep_failed"]||type(limits["timeout_ms"]) != "int"||limits["timeout_ms"] > 60000||limits["cpus"] > 2||limits["pids"] > 128||
+        !contains(["64m","128m","256m","512m","1g"], limits["memory"])||limits["max_output_bytes"] > 131072||
+        w["scan"]["max_bytes"] > 67108864||w["scan"]["max_files"] > 4096||
+        len(d["verification"]["commands"]) != 0 {
+        return failure("workcell_policy_denied", "The definition exceeds the local Workcell profile. Use isolated, pinned, no-network execution with bounded resources.")
+    }
+    for name in keys(d["integrations"]) {
+        if d["integrations"][name]["enabled"] {return failure("workcell_policy_denied", "Host integrations are disabled for this profile.")}
+    }
+    for mount in fs["tmpfs"] {
+        if mount != "/tmp" {return failure("workcell_policy_denied", "The only allowed tmpfs mount is /tmp.")}
+    }
+    product := product_plan(d["command"], req["source_runtimes"])
+    artifacts := d["artifacts"]
+    if len(artifacts["export"]) != 0 || len(product) != 0 {
+        if len(product) == 0 || to_json(artifacts["export"]) != to_json(product_exports(product["mode"])) ||
+            artifacts["max_bytes"] > 1048576 || artifacts["max_files"] > 64 || artifacts["max_depth"] > 8 ||
+            artifacts["secret_action"] != "reject" || len(artifacts["limits"]) != 0 {
+            return failure("workcell_policy_denied", "Use only this operation's bounded artifact exports.")
+        }
+    }
+    source := source_plan(d["command"], req["source_runtimes"])
+    return {"ok":true,"definition_sha256":sha256(req["input"]["document"]),"name":d["name"],
+        "image":r["image"],"image_digest":r["image_digest"],"timeout_ms":limits["timeout_ms"],
+        "source_revision":req["revision"],"kujo_source":source,"kujo_product":product}
+}
+
+try {print(to_json(inspect(request())))} except error {
+    print(to_json(failure("workcell_plan_invalid", "The admitted Workcell profile could not be evaluated.")))
+}

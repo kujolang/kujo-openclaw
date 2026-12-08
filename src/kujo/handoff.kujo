@@ -1,0 +1,17 @@
+from catalog import failure, read_capability, request
+from src.core.handoff import create_handoff
+
+func prepare(req) {
+    input := req["input"]
+    entry := read_capability(req["plugin"], input["role"])
+    if len(entry) == 0||entry["kind"] != "agent" {return failure("role_unknown", "Use Kujo discovery to choose a canonical role.")}
+    target := "kujo-" + replace(entry["id"], ".", "-")
+    payload := {"assignment":input["task"], "scope":input["scope"],
+        "checks":input["checks"],"role":entry["id"],"authority":"operator-configured OpenClaw tool policy"}
+    handoff := create_handoff(req["source_agent"], target, "Scoped Kujo role assignment", payload,
+        "Use the explicit assignment and scope. Ask for evidence before accepting completion.", "Return results and verification evidence.")
+    return {"ok":true,"handoff":handoff,"handoff_sha256":sha256(to_json(handoff)),
+        "native_target":target,"role_source_revision":entry["source_revision"],"delegated":false}
+}
+
+print(to_json(prepare(request())))

@@ -1,0 +1,13 @@
+from catalog import failure, request, value
+
+try {
+    record := parse_json(request()["body"])
+    data := value(record, "data", {})
+    if value(record, "ok", false) == true && value(data, "status", "") == "ok" && value(data, "service", "") == "watchdog" {
+        print(to_json({"ok": true, "healthy": true, "service": "watchdog"}))
+    } else {
+        print(to_json(failure("watchdog_unconfirmed", "The local service did not identify itself as healthy Watchdog.")))
+    }
+} except error {
+    print(to_json(failure("watchdog_unconfirmed", "The local response did not match the Watchdog health contract.")))
+}

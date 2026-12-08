@@ -1,0 +1,32 @@
+from catalog import failure, request
+from src.config import normalize_config
+from src.validate import validate_config, count_errors
+from src.walk import select_inventory_files
+from src.analyze import analyze_snapshot
+from src.reports import summarize
+
+func run(event) {
+    config := parse_toml(read_file_beneath(event["root"], "fence.toml", 24000))
+    if type(config) != "dict" || has_key(config, "extends") || has_key(config, "parser_adapters") {
+        return failure("fence_config_denied", "Supply a standalone Fence configuration without external parser adapters.")
+    }
+    cfg := normalize_config(config)
+    issues := validate_config(cfg)
+    if count_errors(issues) > 0 {
+        return {"ok": true, "config_valid": false, "config_errors": count_errors(issues), "revision": event["revision"]}
+    }
+    inv := {}
+    for path in event["files"] { inv[path] := true }
+    selection := select_inventory_files(inv, cfg["source_roots"], cfg["include"], cfg["exclude"])
+    result := analyze_snapshot(selection, cfg, inv)
+    summary := summarize(result, cfg)
+    return {"ok": true, "config_valid": true, "status": summary["status"], "violations": summary["violations"],
+        "files_scanned": summary["files_scanned"], "imports_checked": summary["imports_checked"],
+        "document_sha256": event["document_sha256"], "revision": event["revision"], "adapters_executed": false}
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("fence_unconfirmed", "Fence could not confirm the snapshot analysis.")))
+}

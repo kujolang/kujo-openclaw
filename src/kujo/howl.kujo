@@ -1,0 +1,30 @@
+from catalog import failure, request
+from src.manifest import validate_manifest, manifest_cards, find_card, build_card_preview, default_limits, manifest_project
+from src.render_md import render_markdown
+
+func run(event) {
+    root := event["root"]
+    document := parse_json(read_file_beneath(root, "howl.json", 24000))
+    if type(document) != "dict" {
+        return failure("invalid_manifest", "Supply a Howl manifest JSON object.")
+    }
+    problems := validate_manifest(document, root)
+    if event["tool"] == "kujo_howl_render" {
+        if len(problems) > 0 { return failure("invalid_manifest", "Resolve the validation errors before rendering.") }
+        card := find_card(manifest_cards(document), event["card_id"])
+        if type(card) != "dict" { return failure("howl_card_unavailable", "Select a card supplied in the manifest.") }
+        rendered := render_markdown(build_card_preview(card, root, default_limits()), manifest_project(document))
+        if len(rendered) > 18000 { return failure("howl_output_limit", "The rendered Markdown exceeds the output budget.") }
+        return {"ok": true, "markdown": rendered, "sha256": sha256(rendered), "rendered": true, "revision": event["revision"]}
+    }
+    return {
+        "ok": true, "valid": len(problems) == 0, "errors": len(problems),
+        "snapshot_sha256": event["document_sha256"], "revision": event["revision"], "rendered": false
+    }
+}
+
+try {
+    print(to_json(run(request())))
+} except error {
+    print(to_json(failure("howl_unconfirmed", "The showcase manifest could not be checked.")))
+}

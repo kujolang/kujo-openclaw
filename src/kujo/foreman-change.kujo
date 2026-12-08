@@ -1,0 +1,71 @@
+from catalog import failure, request
+from git_review import standalone_config
+from src.engine import analyze_change
+from src.common import lines
+
+func inspect(event) {
+    base := event["input"]["base_ref"]
+    head := event["input"]["head_ref"]
+    if !regex_match(base, "^[0-9a-f]{40}$") || !regex_match(head, "^[0-9a-f]{40}$") {
+        return failure("invalid_revision", "Supply exact Git SHA-1 commit IDs.")
+    }
+    if !standalone_config(event) {
+        return failure("checkout_config_denied", "The checkout has unsupported Git configuration.")
+    }
+    repository := event["config"]["repository"]
+    for revision in [base, head] {
+        probe := spawn_process([event["pack"]["git"], "-C", repository, "cat-file", "-t", revision],
+            {"timeout_ms": 3000, "max_output_bytes": 128})
+        if !probe.success || trim(probe.stdout) != "commit" {
+            return failure("invalid_revision", "Supply two available Git commits.")
+        }
+    }
+    range := base + ".." + head
+    queries := [
+        ["--no-ext-diff", "--no-color", "--find-renames"],
+        ["--name-only", "--diff-filter=ACDMRTUXB"],
+        ["--numstat"]
+    ]
+    expected_diff := ""
+    expected_files := 0
+    expected_insertions := 0
+    expected_deletions := 0
+    for query in queries {
+        argv := [event["pack"]["git"], "-C", repository, "diff"]
+        for flag in query { argv = push(argv, flag) }
+        argv = push(argv, range)
+        probe := spawn_process(argv, {"timeout_ms": 15000, "max_output_bytes": 2000000})
+        if !probe.success || probe.timed_out || probe.stdout_truncated || probe.stderr_truncated {
+            return failure("foreman_diff_incomplete", "Git could not return a complete bounded change summary.")
+        }
+        if query[0] == "--no-ext-diff" { expected_diff = sha256(probe.stdout) }
+        if query[0] == "--name-only" { expected_files = len(lines(probe.stdout)) }
+        if query[0] == "--numstat" {
+            for line in lines(probe.stdout) {
+                fields := split(line, "\t")
+                if len(fields) < 3 {
+                    return failure("foreman_diff_incomplete", "Git returned an unsupported stats record.")
+                }
+                if fields[0] != "-" { expected_insertions = expected_insertions + to_int(fields[0]) }
+                if fields[1] != "-" { expected_deletions = expected_deletions + to_int(fields[1]) }
+            }
+        }
+    }
+    change := analyze_change(repository, base, head)
+    if !change["ok"] {
+        return failure("foreman_unconfirmed", "Foreman could not analyze the specified commits.")
+    }
+    data := change["artifact"]["data"]
+    if data["diff_sha256"] != expected_diff || data["file_count"] != expected_files ||
+        data["insertions"] != expected_insertions || data["deletions"] != expected_deletions {
+        return failure("foreman_diff_incomplete", "Foreman did not confirm the complete Git diff.")
+    }
+    return {"ok": true, "files_changed": data["file_count"], "insertions": data["insertions"], "deletions": data["deletions"],
+        "diff_sha256": data["diff_sha256"], "base_ref": base, "head_ref": head, "revision": event["revision"]}
+}
+
+try {
+    print(to_json(inspect(request())))
+} except error {
+    print(to_json(failure("foreman_unconfirmed", "Foreman could not confirm the change summary.")))
+}

@@ -1,0 +1,40 @@
+from catalog import failure, value
+
+export func inspect_workflow(req) {
+    root := req["run_directory"]
+    for name in ["result.json","admission.json"] {
+        raw := ""
+        try {raw = read_file_beneath(root, name, 16384)} except error {continue}
+        try {
+            envelope := parse_json(raw)
+            if sha256(envelope["body"]) != envelope["sha256"] {return failure("workflow_integrity", "The evidence digest failed.")}
+            evidence := parse_json(envelope["body"])
+            if name == "result.json"&&!contains(["completed","failed","cancelled","rejected","aborted"], evidence["status"]) {
+                return failure("workflow_unconfirmed", "The retained result is not terminal.")
+            }
+            if evidence["schema"] != "kujo.openclaw.workflow/v1"||
+            evidence["run_id"] != req["input"]["run_id"]||
+            evidence["workspace_sha256"] != req["workspace_sha256"]||
+            evidence["context"]["agent"] != req["context"]["agent"]||
+            evidence["context"]["session"] != req["context"]["session"] {
+                return failure("workflow_unavailable", "No accessible record for that run.")
+            }
+            checked := false
+            if name == "result.json"&&value(req, "verify_artifacts", false) {
+                dispatch_id := evidence["dispatch_run_id"]
+                if !regex_match(dispatch_id, "^run-[0-9]{13}-[0-9]{4}$") {return failure("workflow_integrity", "Invalid Dispatch run identity.")}
+                for artifact in ["state.json","trace.json"] {
+                    observed := sha256_file_beneath(root, dispatch_id + "/" + artifact, 524288)
+                    expected := evidence["dispatch_artifacts"][artifact]
+                    if observed["sha256"] != expected["sha256"]||observed["bytes"] != expected["bytes"] {
+                        return failure("workflow_integrity", "A retained Dispatch artifact changed.")
+                    }
+                }
+                checked = true
+            }
+            return {"ok":true,"evidence":evidence,"sha256":envelope["sha256"],
+                "completion_confirmed":name == "result.json","dispatch_artifacts_verified":checked}
+        } except error {return failure("workflow_integrity", "The evidence envelope is invalid.")}
+    }
+    return failure("workflow_unavailable", "No accessible record for that run.")
+}

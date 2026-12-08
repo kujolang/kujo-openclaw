@@ -1,0 +1,28 @@
+from catalog import failure, request
+from src.make.analyze_repo import analyze_repository
+
+func invoke(event) {
+    repository := event["repository"]
+    if trim(repository) != repository {
+        return failure("mcp_profile_layout_denied", "The canonical scanner would normalize this checkout path.")
+    }
+    result := analyze_repository(repository, true)
+    if !result["ok"] {
+        return failure("mcp_profile_unconfirmed", "Kujo MCP could not profile this checkout.")
+    }
+    profile := result["profile"]
+    return {
+        "ok": true, "revision": event["revision"], "executed_commands": false,
+        "languages": profile["detected_languages"], "package_manager": profile["package_manager"],
+        "files_scanned": profile["analysis_limits"]["files_scanned"],
+        "safe_operation_count": len(profile["safe_operations"]),
+        "risky_operation_count": len(profile["risky_operations"]),
+        "sensitive_path_count": len(profile["sensitive_paths_detected"])
+    }
+}
+
+try {
+    print(to_json(invoke(request())))
+} except error {
+    print(to_json(failure("mcp_profile_unconfirmed", "Kujo MCP could not profile this checkout.")))
+}

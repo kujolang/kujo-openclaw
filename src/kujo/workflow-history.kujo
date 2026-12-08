@@ -1,0 +1,24 @@
+from catalog import request, value
+from workflow_evidence import inspect_workflow
+
+func history(req) {
+    rows := []
+    limit := value(req["input"], "limit", 10)
+    next := null
+    for id in req["run_ids"] {
+        record := inspect_workflow({"input":{"run_id":id},"context":req["context"],
+            "workspace_sha256":req["workspace_sha256"], "run_directory":req["run_root"] + "/" + id})
+        if record["ok"] {
+            if len(rows) == limit {
+                next = rows[len(rows) - 1]["run_id"]
+                break
+            }
+            evidence := record["evidence"]
+            rows = push(rows, {"run_id":id,"workflow_id":evidence["workflow_id"],"status":evidence["status"],
+                "completion_confirmed":record["completion_confirmed"],"sha256":record["sha256"]})
+        }
+    }
+    return {"ok":true,"items":rows,"next_before":next}
+}
+
+print(to_json(history(request())))

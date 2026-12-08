@@ -1,0 +1,42 @@
+export func value(record, name, fallback) {
+    if has_key(record, name) {return record[name]}
+    return fallback
+}
+
+export func failure(code, message) {
+    return {"ok": false, "code": code, "message": message}
+}
+
+export func load_json(root, path, limit) {
+    return parse_json(read_file_beneath(root, path, limit))
+}
+
+export func request() {
+    return parse_json(read_stdin(262144))
+}
+
+export func find(data, id) {
+    for row in data {
+        if row["id"] == id {return row}
+    }
+    return {}
+}
+
+export func parse_catalog_line(line) {
+    return parse_json(regex_replace(trim(line), ",$", ""))
+}
+
+export func read_capability(root, id) {
+    raw := read_file_beneath(root, "manifests/capabilities.json", 1048576)
+    # The layout accelerates the packaged manifest. With a locally reformatted or edited
+    # manifest, the canonical JSON parser still owns lookups and validation.
+    try {
+        layout := load_json(root, "manifests/catalog-layout.json", 131072)
+        if layout["sha256"] == sha256(raw)&&has_key(layout["lines"], id) {
+            lines := split(raw, "\n")
+            row := parse_catalog_line(lines[layout["lines"][id]])
+            if row["id"] == id {return row}
+        }
+    } except error {}
+    return find(parse_json(raw), id)
+}

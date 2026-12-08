@@ -1,0 +1,76 @@
+from catalog import failure, request, value
+
+func safe_relative(path) {
+    if type(path) != "string"||byte_length(path) > 512||!regex_match(path, "^[A-Za-z0-9_ .()@+/-]+$") {return false}
+    for part in split(path, "/") {
+        if part == ""||part == "."||part == ".."||to_lower(part) == ".git" {return false}
+    }
+    return true
+}
+
+func entries(manifest, hash_map_key) {
+    if hash_map_key != "" {
+        hashes := value(manifest, hash_map_key, null)
+        if type(hashes) != "dict" {return []}
+        rows := []
+        for path in keys(hashes) {rows = push(rows, {"path":path,"sha256":hashes[path]})}
+        return rows
+    }
+    return value(manifest, "files", [])
+}
+
+func verify(req) {
+    factory := req["factory_id"]
+    root := req["export_root"]
+    contracts := {
+        "webops-factory":["package.json",["kujo.webops-factory.package/v1"],"",""],
+        "publishing-house-factory":["output/package.json",["kujo.publishing-house-factory.package/v1"],"",""],
+        "product-launch-factory":["package/manifest.json",["kujo.product-launch.package/v1"],"package/","files"],
+        "videoops-factory":["review/decision.json",["videoops-review-decision/v1"],"",""],
+        "software-factory":["manifest.json",["kujo.factory.export/v1","kujo.factory.export/v2"],"","hashes"]
+    }
+    if has_key(contracts, factory) == 0 {return failure("factory_export_unsupported", "No supported manifest for this factory.")}
+    contract := contracts[factory]
+    raw := read_file_beneath(root, contract[0], 524288)
+    digest := sha256(raw)
+    if digest != req["manifest_sha256"] {return failure("factory_manifest_changed", "The reviewed manifest digest changed.")}
+    manifest := parse_json(raw)
+    video := factory == "videoops-factory"
+    schema_key := "schema"
+    if video {schema_key = "version"}
+    schema := value(manifest, schema_key, "")
+    if type(manifest) != "dict"||!contains(contract[1], schema) {
+        return failure("factory_manifest_invalid", "The manifest does not match the selected factory contract.")
+    }
+    rows := entries(manifest, contract[3])
+    if video {
+        rows = [{"path":"output/draft.mp4","sha256":value(manifest, "candidate_sha256", null)}]
+    }
+    if type(rows) != "array"||len(rows) == 0||len(rows) > 512 {
+        return failure("factory_manifest_invalid", "The manifest must list one to 512 files.")
+    }
+    paths := {}
+    total := 0
+    for row in rows {
+        if type(row) != "dict"||!safe_relative(value(row, "path", null))||
+        type(value(row, "sha256", null)) != "string"||!regex_match(row["sha256"], "^[a-f0-9]{64}$") {
+            return failure("factory_manifest_invalid", "A manifest entry is outside the supported format.")
+        }
+        path := contract[2] + row["path"]
+        if path == contract[0]||has_key(paths, path) {return failure("factory_manifest_invalid", "Duplicate or self-referential manifest entry.")}
+        paths[path] := true
+        observed := sha256_file_beneath(root, path, 33554432)
+        total = total + observed["bytes"]
+        if total > 67108864 {return failure("factory_export_limit", "The export exceeds the 64 MiB verification limit.")}
+        if observed["sha256"] != row["sha256"]||(has_key(row, "bytes")&&observed["bytes"] != row["bytes"]) {
+            return failure("factory_export_drift", "A listed artifact differs from the reviewed manifest.")
+        }
+    }
+    return {"ok":true,"factory_id":factory,"manifest_schema":schema,"manifest_sha256":digest,
+        "listed_files_verified":len(rows),"bytes_verified":total,"verification_scope":"listed_artifact_integrity",
+        "execution_observed":false}
+}
+
+try {print(to_json(verify(request())))} except error {
+    print(to_json(failure("factory_export_unavailable", "The local manifest or listed artifact could not be read safely.")))
+}

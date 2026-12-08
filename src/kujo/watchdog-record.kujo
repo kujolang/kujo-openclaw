@@ -1,0 +1,24 @@
+from catalog import failure, request, value
+from telemetry_native_adapter import watchdog_native_batch_normalize
+
+func batch(event) {
+    context := event["context"]
+    input := event["input"]
+    refs := []
+    for pair in [["agent", "agent"], ["session", "session"], ["run", "run"], ["tool_call", "tool_call"]] {
+        id := value(context, pair[0], "")
+        if id != "" { refs = push(refs, {"type": pair[1], "id": id, "relation": "groups"}) }
+    }
+    observation := {"event_id": event["event_id"], "trace_id": value(context, "run", context["session"]),
+        "instantaneous": true, "name": input["name"], "status": value(input, "status", "ok"),
+        "event_kind": "internal", "references": refs,
+        "attributes": {"openclaw.observation": "agent_report", "openclaw.approval": event["approval"]},
+        "source": {"application.name": "kujo-openclaw", "harness.name": "openclaw"}}
+    normalized := watchdog_native_batch_normalize("kujo-openclaw", event["version"], event["event_id"], [observation])
+    if !normalized["ok"] { return failure("watchdog_batch_unconfirmed", "The canonical Watchdog adapter rejected the record.") }
+    return normalized
+}
+
+try { print(to_json(batch(request()))) } except error {
+    print(to_json(failure("watchdog_batch_unconfirmed", "The canonical Watchdog adapter did not return a batch.")))
+}

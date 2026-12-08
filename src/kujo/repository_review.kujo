@@ -1,0 +1,39 @@
+// Adapted from kujolang/ability at 13106032028d1f89645352b64d48f45b2cecaffe (MIT).
+// OpenClaw constrains the canonical repository-review launch environment.
+// Hosts project this registry; they do not own product schemas or commands.
+from src.registry import create_ability_registry, register_ability_definition, register_ability_binding, register_ability_exposure
+from bindings.json_process import json_process_handler
+
+export func repository_review_policy(definition, invocation, exposure) {
+    outcome := "allow"
+    for effect in definition["effects"] { if effect["kind"]!="read" { outcome="deny" } }
+    return {"schema":"kujo.ability.policy-decision/v1","decision_id":invocation["invocation_id"]+"-policy","outcome":outcome,"reason":"Operator-bound trusted local repository read policy","requirements":[],"policy_id":"kujo.repository.review","policy_version":"1.0.0"}
+}
+
+export func create_repository_review_registry(config) {
+    registry := create_ability_registry()
+    flags := ["--untrusted","--interpreter","--isolated-imports","--allow-fs-read","--allow-process-exec","--allow-env-read","--allow-clock"]
+    records := [
+      {"id":"kujo.patchbrief.changes.summarize","title":"Summarize current changes","description":"Explain the uncommitted changes in the operator-configured trusted local repository using PatchBrief. Heuristic guidance, not proof of correctness.","root":config["patchbrief"],"entry":"patchbrief.kujo","args":["summarize","--format","json"],"output":parse_json(read_file(config["patchbrief"]+"/schemas/patchbrief-summary.schema.json"))},
+      {"id":"kujo.changebucket.changes.measure","title":"Measure change footprint","description":"Measure the current working tree against HEAD in the operator-configured trusted local repository using ChangeBucket. Includes untracked files; footprint is not a correctness assessment.","root":config["changebucket"],"entry":"changebucket.kujo","args":["--repo",config["repository"],"--json"],"output":{"type":"object","required":["base","head","summary","categories","files","budget"],"additionalProperties":true}}
+    ]
+    if has_key(config,"shipcheck") {
+        records=push(records,{"id":"kujo.shipcheck.repository.scan","title":"Scan release readiness signals","description":"Inspect release metadata and repository conventions in the operator-configured trusted local repository using ShipCheck. Reports failing gates in summary.gate_passed. Does not run tests, linters, artifact verification or publishing; successful execution does not mean ready to ship.","root":config["shipcheck"],"entry":"shipcheck.kujo","args":["scan","--dir",config["repository"],"--format","json"],"output":parse_json(read_file(config["shipcheck"]+"/schemas/shipcheck-report.schema.json"))})
+    }
+    for record in records {
+        definition := {"schema":"kujo.ability/v1","id":record["id"],"version":"1.0.0","title":record["title"],"description":record["description"],"input_schema":{"type":"object","properties":{},"additionalProperties":false},"output_schema":record["output"],"effects":[{"kind":"read","resource":"kujo.repository.git"}],"idempotency":{"mode":"intrinsic"},"semantics":{"open_world":false,"destructive":false,"executes_code":false}}
+        step := register_ability_definition(registry,definition)
+        if step["ok"]==false {return step}
+        registry=step["registry"]
+        argv := concat(concat([config["kujo"],"run",record["root"]+"/"+record["entry"]],flags),concat(["--"],record["args"]))
+        environment := {"PATH":config["path"],"HOME":config["home"],"KUJO_MODULE_PATH":record["root"],"GIT_CONFIG_NOSYSTEM":"1","GIT_CONFIG_GLOBAL":"/dev/null","GIT_TERMINAL_PROMPT":"0","GIT_OPTIONAL_LOCKS":"0","GIT_NO_LAZY_FETCH":"1","GIT_CONFIG_COUNT":"2","GIT_CONFIG_KEY_0":"core.fsmonitor","GIT_CONFIG_VALUE_0":"false","GIT_CONFIG_KEY_1":"core.hooksPath","GIT_CONFIG_VALUE_1":"/dev/null"}
+        handler := json_process_handler({"argv":argv,"cwd":config["repository"],"env":environment,"timeout_ms":25000,"max_output_bytes":524288,"input_mode":"none"})
+        step=register_ability_binding(registry,{"schema":"kujo.ability.binding/v1","ability_id":definition["id"],"ability_version":definition["version"],"handler_id":definition["id"]+".cli","handler_version":"1.0.0","handler":handler,"result_mode":"kujo.result/v1","timeout_ms":30000,"metadata":{"source_revision":config["revisions"][record["entry"]]}})
+        if step["ok"]==false {return step}
+        registry=step["registry"]
+        step=register_ability_exposure(registry,{"schema":"kujo.ability.exposure/v1","ability_id":definition["id"],"ability_version":definition["version"],"surface":"sdk","name":definition["id"],"enabled":true,"public":false,"metadata":{}})
+        if step["ok"]==false {return step}
+        registry=step["registry"]
+    }
+    return {"ok":true,"registry":registry}
+}

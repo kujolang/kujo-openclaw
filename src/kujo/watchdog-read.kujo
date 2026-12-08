@@ -1,0 +1,32 @@
+from catalog import failure, request
+
+func project(event) {
+    path := event["path"]
+    body := event["body"]
+    if type(body) != "dict" || has_key(body, "ok") == 0 || body["ok"] != true || has_key(body, "data") == 0 || type(body["data"]) != "dict" {
+        return failure("watchdog_body_invalid", "The service did not return the expected Watchdog response.")
+    }
+    data := body["data"]
+    if path == "/healthz" {
+        if data["status"] == "ok" && data["service"] == "watchdog" { return {"ok": true, "data": {"status": "ok", "service": "watchdog"}} }
+    } else if path == "/readyz" {
+        if data["status"] == "ready" && data["database"] == "ok" { return {"ok": true, "data": {"status": "ready", "database": "ok"}} }
+    } else if path == "/api/stats" {
+        mut counters := {}
+        fields := ["total_requests", "total_errors", "error_rate_pct", "total_cost_usd", "avg_latency_ms", "total_tokens",
+            "total_sessions", "total_tool_calls", "total_agent_steps", "total_traces", "total_trace_spans", "total_trace_events", "total_canonical_records"]
+        for key in fields {
+            if has_key(data, key) && (type(data[key]) == "int" || type(data[key]) == "float") && data[key] >= 0 {
+                counters[key] := data[key]
+            }
+        }
+        if has_key(counters, "total_requests") { return {"ok": true, "data": counters} }
+    }
+    return failure("watchdog_body_invalid", "The service did not return the expected Watchdog fields.")
+}
+
+try {
+    print(to_json(project(request())))
+} except error {
+    print(to_json(failure("watchdog_body_invalid", "The Watchdog response could not be projected.")))
+}

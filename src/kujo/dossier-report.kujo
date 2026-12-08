@@ -1,0 +1,25 @@
+from catalog import failure, request, value
+from src.storage import list_records
+
+func report(event) {
+    result := list_records(event["state"], "", "", event["limit"])
+    warnings := result["warnings"]
+    if len(warnings) > 0 && warnings[0]["code"] == "unsafe_state" {
+        return failure("dossier_state_unavailable", "Dossier refused the checkout's state directory.")
+    }
+    mut counts := {"claim":0, "source":0, "evidence":0, "conflict":0, "quotation":0, "consent":0, "rights":0,
+        "evidence_packet":0, "other":0}
+    for record in result["records"] {
+        mut kind := value(record, "record_type", "")
+        if type(kind) != "string" || has_key(counts, kind) == 0 { kind = "other" }
+        counts[kind] := counts[kind] + 1
+    }
+    return {"ok": true, "records": len(result["records"]), "record_counts": counts, "truncated": result["truncated"],
+        "storage_warnings": len(warnings), "revision": event["revision"]}
+}
+
+try {
+    print(to_json(report(request())))
+} except error {
+    print(to_json(failure("dossier_report_unconfirmed", "Dossier could not read the session's permitted record state.")))
+}

@@ -1,0 +1,42 @@
+name: Verify Kujo OpenClaw
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.12.1'
+      - run: npm test
+      - run: npm run test:kujo
+      - name: Install the pinned OpenClaw host
+        run: npm install --prefix "$RUNNER_TEMP/openclaw-host" --ignore-scripts --no-audit --no-fund openclaw@2026.11.12
+      - name: Verify the packed native plugin
+        run: |
+          export OPENCLAW_ENTRY="$RUNNER_TEMP/openclaw-host/node_modules/openclaw/openclaw.mjs"
+          mkdir -p "$RUNNER_TEMP/kujo-openclaw-evidence"
+          set -o pipefail
+          node scripts/host-test.mjs | tee "$RUNNER_TEMP/kujo-openclaw-evidence/native-host.json"
+      - name: Pack the verified plugin
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP/kujo-openclaw-evidence"
+          cd "$RUNNER_TEMP/kujo-openclaw-evidence"
+          shasum -a 256 ./*.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kujo-openclaw-${{ matrix.os }}
+          path: ${{ runner.temp }}/kujo-openclaw-evidence/

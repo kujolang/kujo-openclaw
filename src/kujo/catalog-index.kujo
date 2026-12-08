@@ -1,0 +1,12 @@
+# Generate manifests/catalog-index.json from the authoritative capability manifest.
+from catalog import load_json, value
+
+rows := load_json(os_getcwd(), "manifests/capabilities.json", 1048576)
+index := []
+for row in rows {
+    index = push(index, {
+        "id": row["id"], "title": row["title"], "kind": row["kind"],
+        "owner": row["owner"], "integration": row["integration"], "tool": value(row, "tool", null)
+    })
+}
+print(to_json(index))

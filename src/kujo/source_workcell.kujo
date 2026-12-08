@@ -1,0 +1,33 @@
+# The script is constant. The runtime digest and arguments are passed as argv.
+func source_bootstrap() {
+    return "actual=$(sha256sum /usr/local/bin/kujo | cut -d ' ' -f 1); test \"$actual\" = \"$1\"; shift; exec /usr/local/bin/kujo \"$@\""
+}
+
+func source_entry_safe(entry) {
+    return type(entry) == "string" && len(entry) <= 160 &&
+        regex_match(entry, "^[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\\.kujo$")
+}
+
+export func source_command(mode, entry, runtime_sha) {
+    if !regex_match(runtime_sha, "^[a-f0-9]{64}$") { return [] }
+    prefix := ["/bin/sh", "-ceu", source_bootstrap(), "kujo-openclaw-source", runtime_sha]
+    if mode == "run" && source_entry_safe(entry) {
+        return concat(prefix, ["run", "--untrusted", "--isolated-imports", "--interpreter", "--allow-fs-read", "/workspace/" + entry])
+    }
+    if mode == "test" && entry == "" {
+        return concat(prefix, ["test", "--runtime", "interpreter"])
+    }
+    return []
+}
+
+export func source_plan(command, runtimes) {
+    if len(command) < 6 || !contains(runtimes, command[4]) { return {} }
+    mode := command[5]
+    entry := ""
+    if mode == "run" && len(command) == 11 && starts_with(command[10], "/workspace/") {
+        entry = substring(command[10], len("/workspace/"), len(command[10]))
+    }
+    expected := source_command(mode, entry, command[4])
+    if len(expected) == 0 || to_json(expected) != to_json(command) { return {} }
+    return {"mode": mode, "entry": entry, "runtime_sha256": command[4]}
+}

@@ -1,0 +1,52 @@
+from catalog import failure, load_json, read_capability, request, value
+
+func summary(row) {
+    return {"id": row["id"], "title": row["title"], "kind": row["kind"],
+        "integration": row["integration"], "tool": value(row, "tool", null)}
+}
+
+func dispatch(req) {
+    if req["tool"] == "kujo_inspect" {
+        row := read_capability(req["plugin"], req["input"]["id"])
+        if len(row) == 0 {return failure("capability_unknown", "Use kujo_discover to find an exact ID.")}
+        return {"ok": true, "capability": row}
+    }
+    rows := load_json(req["plugin"], "manifests/catalog-index.json", 1048576)
+    if req["tool"] == "kujo_doctor" {
+        return {"ok": true, "runtime": req["runtime"], "catalog_entries": len(rows),
+            "setup": "Review the package's kujo-openclaw plan before running operator setup."}
+    }
+    input := req["input"]
+    kind := value(input, "kind", "")
+    query := to_lower(value(input, "query", ""))
+    integration := value(input, "integration", "")
+    offset := value(input, "offset", 0)
+    limit := value(input, "limit", 10)
+    matches := []
+    if kind == ""&&query == ""&&integration == "" {
+        count := len(rows)
+        next := null
+        end := offset + limit
+        if end < count {next = end}
+        if end > count {end = count}
+        if offset < end {
+            for index in range(offset, end) {matches = push(matches, summary(rows[index]))}
+        }
+        return {"ok": true, "items": matches, "total": count, "next_offset": next}
+    }
+    count := 0
+    for row in rows {
+        if (kind == ""||row["kind"] == kind)&&(integration == ""||row["integration"] == integration)&&
+        (query == ""||contains(to_lower(row["id"] + " " + row["title"] + " " + row["owner"]), query) == 1) {
+            if count >= offset&&len(matches) < limit {
+                matches = push(matches, summary(row))
+            }
+            count = count + 1
+        }
+    }
+    next := null
+    if offset + limit < count {next = offset + limit}
+    return {"ok": true, "items": matches, "total": count, "next_offset": next}
+}
+
+print(to_json(dispatch(request())))

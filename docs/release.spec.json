@@ -1,0 +1,21 @@
+{
+  "name": "Qualify Kujo OpenClaw 0.11.0 for public release",
+  "goal": "Demonstrate bounded offline engineering checks and inspectable evidence through a packaged native OpenClaw plugin.",
+  "version": "0.11.0",
+  "scope": "Native installation and uninstallation, permission enforcement, local Kujo execution, verification, scoped workflow admission, native role handoff and provenance.",
+  "acceptance_criteria": [
+    "The pinned OpenClaw host installs the package and discovers native tools and the bundled skill.",
+    "Only a permitted active agent in the bound checkout can invoke local review.",
+    "Pinned source and runtime checks fail closed.",
+    "Canonical review output and evidence cross no ambient credential boundary.",
+    "Approved checksum workflows bind agent, session, checkout and plan identity, preserve canonical traces and detect evidence drift.",
+    "The pinned role registry stages deterministic OpenClaw targets with an explicit deny-all default.",
+    "RunLedger writes require separate native approvals and reports remain scoped to the exact checkout, agent and session.",
+    "Workcell runtime diagnostics use a private probe checkout and never launch containers.",
+    "Source, Lens and MCP inspections retain no invocation receipt and run no supplied program.",
+    "Factory export verification is restricted to an operator-bound manifest and permitted artifact root.",
+    "Uninstall preserves independently inspectable local evidence.",
+    "Native fixture, offline runtime verification and catalog-only coverage are independently reported."
+  ],
+  "human_approval_points": ["Before external package, registry, marketplace or public GitHub release publication"]
+}

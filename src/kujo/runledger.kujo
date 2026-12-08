@@ -1,0 +1,128 @@
+from catalog import failure, request, value
+from src.record import new_record, is_valid_status
+from src.storage import save_new, update_record, inspect_records_window
+from src.render import status_counts
+
+func summarize(record) {
+    return {
+        "run_id": record["id"], "status": record["status"], "created_at": record["created_at"],
+        "updated_at": record["updated_at"], "provenance": "openclaw_human_approved_record"
+    }
+}
+
+func correlate(event, ledger, id) {
+    input := event["input"]
+    trace := value(input, "watchdog_trace_id", "")
+    eval_run := value(input, "eval_run_id", "")
+    if (trace == "" && eval_run == "") ||
+        (trace != "" && !regex_match(trace, "^[0-9a-f]{32}$")) ||
+        (eval_run != "" && !regex_match(eval_run, "^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$")) {
+        return failure("invalid_correlation", "Supply a valid Watchdog trace or Eval run identifier.")
+    }
+    result := update_record(ledger, id, func(record) {
+        mut changed := record
+        mut links := changed["correlation"]
+        mut provenance := changed["openclaw"]
+        mut approvals := value(provenance, "correlations", {})
+        mut added := false
+        for item in [["watchdog_trace_id", trace], ["eval_run_id", eval_run]] {
+            key := item[0]
+            candidate := item[1]
+            existing := value(links, key, null)
+            if candidate != "" {
+                if existing != null && existing != candidate {
+                    return {"error": "correlation_conflict"}
+                }
+                if existing == null {
+                    links[key] := candidate
+                    approvals[key] := {"context": event["context"], "approval_sha256": event["approval"]}
+                    added = true
+                }
+            }
+        }
+        if added {
+            changed["correlation"] := links
+            provenance["correlations"] := approvals
+            changed["openclaw"] := provenance
+            changed["updated_at"] := now_utc()
+        }
+        return {"record": changed}
+    })
+    if has_key(result, "error") {
+        if result["error"] == "correlation_conflict" {
+            return failure("correlation_conflict", "The record already links a different identifier.")
+        }
+        return failure("runledger_write_unconfirmed", "Confirm that the run belongs to this session before retrying.")
+    }
+    return {"ok": true, "record": summarize(result["record"]),
+        "correlation": result["record"]["correlation"], "external_evidence_verified": false}
+}
+
+func invoke(event) {
+    tool := event["tool"]
+    ledger := event["ledger"]
+    id := value(event, "run_id", null)
+    if tool == "kujo_runledger_start" {
+        mut record := new_record(id, null, null, "OpenClaw session activity", null, null)
+        record["openclaw"] := {"start": event["context"], "start_approval_sha256": event["approval"]}
+        saved := save_new(ledger, record)
+        if has_key(saved, "error") {
+            return failure("runledger_write_unconfirmed", "The record could not be confirmed. Check the session report before retrying.")
+        }
+        return {"ok": true, "record": summarize(record)}
+    }
+    if tool == "kujo_runledger_finish" {
+        status := event["input"]["status"]
+        if !is_valid_status(status) || status == "in_progress" {
+            return failure("invalid_status", "Select a terminal RunLedger status.")
+        }
+        result := update_record(ledger, id, func(record) {
+            if record["status"] != "in_progress" {
+                return {"error": "already_finished"}
+            }
+            mut changed := record
+            changed["status"] := status
+            changed["verdict"] := "Human-approved OpenClaw status: " + status
+            changed["updated_at"] := now_utc()
+            mut identity := changed["openclaw"]
+            identity["finish"] := event["context"]
+            identity["finish_approval_sha256"] := event["approval"]
+            changed["openclaw"] := identity
+            return {"record": changed}
+        })
+        if has_key(result, "error") {
+            if result["error"] == "already_finished" {
+                return failure("run_already_finished", "This record already has a terminal verdict.")
+            }
+            return failure("runledger_write_unconfirmed", "The record update could not be confirmed. Inspect the session report.")
+        }
+        return {"ok": true, "record": summarize(result["record"])}
+    }
+    if tool == "kujo_runledger_correlate" { return correlate(event, ledger, id) }
+    if tool == "kujo_runledger_report" {
+        offset := value(event["input"], "offset", 0)
+        limit := value(event["input"], "limit", 10)
+        page := inspect_records_window(ledger, offset, limit + 1)
+        if len(page["errors"]) > 0 {
+            return failure("runledger_record_invalid", "The session ledger contains an unreadable record.")
+        }
+        mut records := page["records"]
+        mut next_offset := null
+        if len(records) > limit {
+            next_offset = offset + limit
+            records = slice(records, 0, limit)
+        }
+        mut summary := []
+        for record in records {
+            summary = push(summary, summarize(record))
+        }
+        return {"ok": true, "records": summary, "status_counts": status_counts(records), "next_offset": next_offset}
+    }
+    return failure("unknown_operation", "Unknown RunLedger operation.")
+}
+
+try {
+    print(to_json(invoke(request())))
+} except error {
+    print(to_json(failure("runledger_unconfirmed", "RunLedger did not return a confirmed result.")))
+}

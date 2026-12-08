@@ -1,0 +1,49 @@
+{
+  "name": "kujo-openclaw",
+  "version": "0.11.0",
+  "description": "Local Kujo engineering evidence and capability discovery for OpenClaw",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24.16.0 <25 || >=26.1.0"
+  },
+  "bin": {
+    "kujo-openclaw": "./bin/kujo-openclaw.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "openclaw.plugin.json",
+    "src",
+    "bin",
+    "manifests",
+    "skills",
+    "docs",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:host": "node scripts/host-test.mjs",
+    "test:kujo": "node --test scripts/kujo-integration.mjs",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.mjs"
+    ],
+    "install": {
+      "minHostVersion": ">=2026.11.12"
+    },
+    "compat": {
+      "pluginApi": ">=2026.11.12"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kujolang/kujo-openclaw.git"
+  },
+  "homepage": "https://github.com/kujolang/kujo-openclaw#readme",
+  "bugs": {
+    "url": "https://github.com/kujolang/kujo-openclaw/issues"
+  }
+}

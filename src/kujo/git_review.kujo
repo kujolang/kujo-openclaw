@@ -1,0 +1,27 @@
+export func standalone_config(req) {
+    repository := req["config"]["repository"]
+    result := spawn_process([req["pack"]["git"], "config", "--file", repository + "/.git/config",
+        "--no-includes", "--null", "--name-only", "--list"], {"inherit_env": false,
+        "env": {"PATH": req["pack"]["path"], "LANG": "C", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"},
+        "timeout_ms": 2000, "max_output_bytes": 65536})
+    if result.success == false||result.timed_out||result.stdout_truncated {return false}
+    for key in split(result.stdout, parse_json("\"\\u0000\"")) {
+        key = to_lower(key)
+        if starts_with(key, "include.")||starts_with(key, "includeif.")||
+        starts_with(key, "filter.")||starts_with(key, "submodule.")||
+        key == "core.worktree"||key == "core.fsmonitor"||key == "core.hookspath"||key == "extensions.partialclone"||key == "extensions.worktreeconfig"||
+        (starts_with(key, "remote.")&&(ends_with(key, ".promisor")||ends_with(key, ".partialclonefilter")))||
+        (starts_with(key, "diff.")&&(ends_with(key, ".command")||ends_with(key, ".textconv"))) {
+            return false
+        }
+    }
+    tracked := spawn_process([req["pack"]["git"], "-C", repository, "ls-files", "--stage", "-z"],
+        {"inherit_env": false, "env": {"PATH": req["pack"]["path"], "LANG": "C",
+        "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_OPTIONAL_LOCKS": "0"},
+        "timeout_ms": 2000, "max_output_bytes": 2097152})
+    if tracked.success == false||tracked.timed_out||tracked.stdout_truncated {return false}
+    for entry in split(tracked.stdout, parse_json("\"\\u0000\"")) {
+        if starts_with(entry, "160000 ") {return false}
+    }
+    return true
+}

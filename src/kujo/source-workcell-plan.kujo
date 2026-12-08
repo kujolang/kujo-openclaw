@@ -1,0 +1,35 @@
+from catalog import failure, request
+from source_workcell import source_command
+from product_workcell import product_command, product_exports
+
+func build(event) {
+    image := event["image"]
+    if !regex_match(image, "^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$") || len(image) > 220 {
+        return failure("invalid_image_digest", "Use a locally available image reference with a named SHA-256 digest.")
+    }
+    command := source_command(event["mode"], event["file"], event["runtime_sha256"])
+    product := false
+    if len(command) == 0 {
+        selection := ""
+        if contains(keys(event), "selection") { selection = event["selection"] }
+        command = product_command(event["mode"], selection, event["runtime_sha256"])
+        product = len(command) > 0
+    }
+    if len(command) == 0 { return failure("invalid_source_plan", "Choose a supported source or product operation and valid selection.") }
+    digest := substring(image, len(image) - 71, len(image))
+    definition := {
+        "version": 1, "name": "kujo-source", "command": command, "trust_profile": "contained-standard",
+        "workspace": {"strategy": "git-worktree", "mount_path": "/workspace", "scan": {"max_files": 4096, "max_bytes": 67108864, "max_depth": 32}},
+        "runtime": {"backend": "docker", "image": image, "image_digest": digest, "require_digest": true},
+        "network": {"mode": "none"}, "filesystem": {"read_only_root": true, "tmpfs": ["/tmp"]},
+        "resources": {"timeout_ms": 45000, "cpus": 1, "pids": 64, "memory": "256m", "max_output_bytes": 65536}
+    }
+    if product {
+        definition["name"] = "kujo-product"
+        definition["artifacts"] = {"export": product_exports(event["mode"]), "max_bytes": 1048576,
+            "max_files": 64, "max_depth": 8, "secret_action": "reject"}
+    }
+    return {"ok": true, "definition": definition}
+}
+
+try { print(to_json(build(request()))) } except error { print(to_json(failure("invalid_source_plan", "Workcell source definition could not be prepared."))) }
