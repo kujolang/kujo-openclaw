@@ -6,6 +6,8 @@
 
 Run local engineering checks from [OpenClaw](https://openclaw.ai/). Validate a spec, review Git changes with PatchBrief, or run an approved Dispatch or Workcell plan. Kujo keeps receipts you can inspect and verify. OpenClaw manages the model, tool permissions, and approvals.
 
+**[Watch the 64-second walkthrough](https://github.com/kujolang/kujo-openclaw/releases/download/v0.11.0/kujo-openclaw-walkthrough.mp4).** See the ClawHub install, a Git change review, and how to verify a receipt.
+
 ## Install
 
 Use Node.js 26.12.1 and OpenClaw 2026.11.12 for the tested setup. Review the [ClawHub listing](https://clawhub.ai/kujolang/plugins/kujo-openclaw) and [plugin permissions](docs/SECURITY.md), then run these commands on the machine running your OpenClaw Gateway.
