@@ -20,6 +20,14 @@ test('worker rejects malformed output and suppresses child failure diagnostics',
   assert.doesNotMatch(JSON.stringify(result), /PRIVATE_FIXTURE_SENTINEL|INVALID/);
 });
 
+test('worker requires UTF-8 while preserving valid Unicode in results', async t => {
+  const broken = await worker(t, "printf '{\"value\":\"\\377\"}\\n'\n");
+  assert.equal((await runWorker(broken, 'unused', {})).code, 'invalid_result');
+
+  const valid = await worker(t, "printf '{\"value\":\"Café �\"}\\n'\n");
+  assert.deepEqual(await runWorker(valid, 'unused', {}), { value: 'Café �' });
+});
+
 test('worker wall clock timeout terminates a process group', async t => {
   const slow = await worker(t, 'sleep 30 & wait\n');
   assert.equal((await runWorker(slow, 'unused', {}, { timeout: 80 })).code, 'deadline_exceeded');

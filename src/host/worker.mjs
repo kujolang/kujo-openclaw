@@ -2,6 +2,8 @@ import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { plugin, safePath } from './platform.mjs';
 
+const responseDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 export function runWorker(binary, entry, request, { signal, moduleRoot, validator, revision, canonicalEntry, authorize, timeout = 38000, maxOutput = 65536, settleOnAbort = false, workflowWrite = false, ledgerWrite = false, allowClock = false, indexWrite = false, artifactWrite = false, allowEnv = false, gitHome, cwd = plugin } = {}) {
   if (signal?.aborted) return Promise.resolve({ ok: false, code: 'cancelled' });
   const path = canonicalEntry ? join(moduleRoot, canonicalEntry) : join(plugin, 'src', 'kujo', entry);
@@ -60,7 +62,7 @@ export function runWorker(binary, entry, request, { signal, moduleRoot, validato
       signal?.removeEventListener('abort', abort);
       if (!failure && status === 0) {
         try {
-          const output = Buffer.concat(chunks).toString('utf8');
+          const output = responseDecoder.decode(Buffer.concat(chunks));
           // The pinned Spec module runs its standalone CLI on import. Only its fixed no-args preamble is accepted.
           const preamble = '{"valid": false, "errors": ["No --json <file> argument provided"]}\n';
           if (validator === 'spec' && !output.startsWith(preamble)) throw new Error('Spec import preamble changed');
