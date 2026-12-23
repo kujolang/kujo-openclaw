@@ -2,7 +2,7 @@
 
 ## Requirements
 
-Use OpenClaw 2026.11.12 and the host's supported Node versions. The runtime pin is Kujo 1.10.0. The resolver checks an operator cache, `~/.local/bin/kujo` and conventional system locations against the release fingerprint. A local build reporting the same version needs the matching release binary. Standard macOS and Linux targeting is defined in the [dependency lock](../manifests/dependencies.json). Windows and other architectures are unqualified.
+Use OpenClaw 2026.11.12 and the host's supported Node versions. The runtime pin is Kujo 1.11.0. The resolver checks an operator cache, `~/.local/bin/kujo` and conventional system locations against the release fingerprint. A local build reporting the same version needs the matching release binary. Standard macOS and Linux targeting is defined in the [dependency lock](../manifests/dependencies.json). Windows and other architectures are unqualified.
 
 Install the package using [the root guide](../README.md). The plugin installation has zero npm runtime dependencies and no lifecycle scripts. Kujo and canonical sources are provisioned separately with explicit operator setup. For an offline setup, put the pinned archives under one local directory and set `KUJO_OPENCLAW_OFFLINE_ARTIFACTS` for the setup command. `plan` prints the required filenames and checksums.
 

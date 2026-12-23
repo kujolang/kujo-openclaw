@@ -1,37 +1,37 @@
 {
-  "runtime_version": "1.10.0",
+  "runtime_version": "1.11.0",
   "runtimes": {
     "linux-arm64": {
-      "url": "https://github.com/kujolang/kujo/releases/download/v1.10.0/kujo-v1.10.0-linux-arm64.tar.gz",
-      "asset": "kujo-v1.10.0-linux-arm64.tar.gz",
-      "sha256": "8bb5ff20076ac268d8d6f7622d569bf4ae61b180ff67f40ffd53e54f147980f9",
-      "binary_sha256": "99affb696128132376c122c8cac72f1017cef420bc90f945d8b897798b390964",
-      "bytes": 20316215,
-      "binary_bytes": 43187480
+      "url": "https://github.com/kujolang/kujo/releases/download/v1.11.0/kujo-v1.11.0-linux-arm64.tar.gz",
+      "asset": "kujo-v1.11.0-linux-arm64.tar.gz",
+      "sha256": "b6a2420d4d913ca0efbfd6214f61326303b0f0a90bf57c3147b9101b5ee79056",
+      "binary_sha256": "f6bdaeb6aefbc7c1a3b63d3ad31f50eb5494da8ca002c05f002a8b9d3fd3c923",
+      "bytes": 21991085,
+      "binary_bytes": 46014960
     },
     "linux-x64": {
-      "url": "https://github.com/kujolang/kujo/releases/download/v1.10.0/kujo-v1.10.0-linux-x64.tar.gz",
-      "asset": "kujo-v1.10.0-linux-x64.tar.gz",
-      "sha256": "a2ad3ebb599ef860281f3b30fa229586c2131b1cdd3bffba636ae8cb256b967a",
-      "binary_sha256": "9b5e06325724f0cb1a0c1b7ce6903c42def58712f3ce1926d34aa005ef2cc519",
-      "bytes": 21104411,
-      "binary_bytes": 49438864
+      "url": "https://github.com/kujolang/kujo/releases/download/v1.11.0/kujo-v1.11.0-linux-x64.tar.gz",
+      "asset": "kujo-v1.11.0-linux-x64.tar.gz",
+      "sha256": "f9d517b45cfcfb97248002f9564f69300898079f5d79149c9dd31d06827dd3d4",
+      "binary_sha256": "13ffe52404c73c9fd5ca6e679e25c65f18eb431b51715914172a4d0fad2fc255",
+      "bytes": 23116171,
+      "binary_bytes": 51257728
     },
     "macos-arm64": {
-      "url": "https://github.com/kujolang/kujo/releases/download/v1.10.0/kujo-v1.10.0-macos-arm64.tar.gz",
-      "asset": "kujo-v1.10.0-macos-arm64.tar.gz",
-      "sha256": "cd6b03b2b59e1396452b7210e9fb83b47107efd69afd3722d79ff33e4c181900",
-      "binary_sha256": "5a864dd84ae9591b5ce4bdab89fd40d9afe281b0d15595376cfb5e1fe2c4f231",
-      "bytes": 19327609,
-      "binary_bytes": 40576944
+      "url": "https://github.com/kujolang/kujo/releases/download/v1.11.0/kujo-v1.11.0-macos-arm64.tar.gz",
+      "asset": "kujo-v1.11.0-macos-arm64.tar.gz",
+      "sha256": "3fb279aff9bc14ab302b14ab31cfcf53c094dd0f0391b83fc916fd3a1e307bcf",
+      "binary_sha256": "bdfb11687d699ca6f7840f3dee5a041e21e8daf8eb1c876c98d674c3a33deee0",
+      "bytes": 19158734,
+      "binary_bytes": 38935664
     },
     "macos-x64": {
-      "url": "https://github.com/kujolang/kujo/releases/download/v1.10.0/kujo-v1.10.0-macos-x64.tar.gz",
-      "asset": "kujo-v1.10.0-macos-x64.tar.gz",
-      "sha256": "5c4f596df64c0e617b3cf735da9db9a0d1183432b511dcf0ba88d48f87677260",
-      "binary_sha256": "3cab11522ed34d22be09d33ac16d5c4af9887ec0e70f8c4ef93818864d514c14",
-      "bytes": 20168901,
-      "binary_bytes": 44885296
+      "url": "https://github.com/kujolang/kujo/releases/download/v1.11.0/kujo-v1.11.0-macos-x64.tar.gz",
+      "asset": "kujo-v1.11.0-macos-x64.tar.gz",
+      "sha256": "27d86dfb753b3891a02065cded0faac7cea2afb5121bb9f97f3a6ee751f82b45",
+      "binary_sha256": "c256eedb7ab6629590de998fa066145ec8ce1f9b758a5350cdea366fc26f3e1b",
+      "bytes": 19878136,
+      "binary_bytes": 41994400
     }
   },
   "sources": {

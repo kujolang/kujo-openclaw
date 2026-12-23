@@ -1,7 +1,7 @@
 {
-  "name": "Qualify Kujo OpenClaw 0.11.0 for public release",
+  "name": "Qualify Kujo OpenClaw 0.11.1 for public release",
   "goal": "Demonstrate bounded offline engineering checks and inspectable evidence through a packaged native OpenClaw plugin.",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "scope": "Native installation and uninstallation, permission enforcement, local Kujo execution, verification, scoped workflow admission, native role handoff and provenance.",
   "acceptance_criteria": [
     "The pinned OpenClaw host installs the package and discovers native tools and the bundled skill.",

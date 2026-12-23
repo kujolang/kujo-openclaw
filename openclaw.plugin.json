@@ -2,7 +2,7 @@
   "id": "kujo-openclaw",
   "name": "Kujo OpenClaw",
   "description": "Discover Kujo capabilities and collect local repository-review evidence.",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "skills": [
     "./skills"
   ],

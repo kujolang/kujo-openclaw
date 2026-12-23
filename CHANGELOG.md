@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.11.1 - 2026-12-23
+
+- Use the official Kujo 1.11.0 archives and binary checksums. Require valid UTF-8 worker replies. GitHub package only. The ClawHub listing remains separate.
+
 ## 0.11.0
 
 - First public release of the native OpenClaw plugin.

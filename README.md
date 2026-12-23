@@ -1,6 +1,6 @@
 # Kujo OpenClaw
 
-[![Version](https://img.shields.io/badge/version-0.11.0-black)](https://github.com/kujolang/kujo-openclaw/releases/tag/v0.11.0)
+[![Version](https://img.shields.io/badge/version-0.11.1-black)](https://github.com/kujolang/kujo-openclaw/releases/tag/v0.11.1)
 [![License](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 [![Built with Kujo](https://img.shields.io/badge/built%20with-Kujo-white.svg)](https://github.com/kujolang/kujo)
 
@@ -22,11 +22,11 @@ The plugin has no npm runtime dependencies. Kujo runs locally and needs no Kujo 
 
 ### Install from GitHub
 
-Download `kujo-openclaw-0.11.0.tgz` and `SHA256SUMS` from the [v0.11.0 release](https://github.com/kujolang/kujo-openclaw/releases/tag/v0.11.0). Verify the archive from the download directory, then install it after reviewing the [plugin permissions](docs/SECURITY.md).
+Download `kujo-openclaw-0.11.1.tgz` and `SHA256SUMS` from the [v0.11.1 release](https://github.com/kujolang/kujo-openclaw/releases/tag/v0.11.1). Verify the archive from the download directory, then install it after reviewing the [plugin permissions](docs/SECURITY.md).
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-openclaw plugins install --force ./kujo-openclaw-0.11.0.tgz --accept-capabilities
+openclaw plugins install --force ./kujo-openclaw-0.11.1.tgz --accept-capabilities
 ```
 
 ## Set up a checkout
@@ -34,7 +34,7 @@ openclaw plugins install --force ./kujo-openclaw-0.11.0.tgz --accept-capabilitie
 Download and extract the GitHub release archive to run the setup command. `plan` lists the pinned downloads. `setup` installs them and binds the checkout you choose. Drop `--ship` to skip ShipCheck, or `--validators` to skip the optional validator and product sources.
 
 ```sh
-tar -xzf kujo-openclaw-0.11.0.tgz
+tar -xzf kujo-openclaw-0.11.1.tgz
 node package/bin/kujo-openclaw.mjs plan --ship --validators
 node package/bin/kujo-openclaw.mjs setup --workspace /absolute/path/to/checkout --ship --validators
 ```
